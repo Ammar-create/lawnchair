@@ -34,7 +34,12 @@ import app.lawnchair.ui.preferences.destinations.DismissedPredictionAppsPreferen
 import app.lawnchair.ui.preferences.destinations.DockPreferences
 import app.lawnchair.ui.preferences.destinations.DummyPreference
 import app.lawnchair.ui.preferences.destinations.ExperimentalFeaturesPreferences
+import app.lawnchair.ui.preferences.destinations.ExpressiveDrawerStudioPreference
+import app.lawnchair.ui.preferences.destinations.ExpressiveEdgeStudioPreference
+import app.lawnchair.ui.preferences.destinations.ExpressiveMotionStudioPreference
 import app.lawnchair.ui.preferences.destinations.ExpressiveShapesStudioPreference
+import app.lawnchair.ui.preferences.destinations.ExpressiveSmartspaceStudioPreference
+import app.lawnchair.ui.preferences.destinations.ExpressiveTabletStudioPreference
 import app.lawnchair.ui.preferences.destinations.ExpressiveThemeStudioPreference
 import app.lawnchair.ui.preferences.destinations.FeatureFlagsPreference
 import app.lawnchair.ui.preferences.destinations.FolderPreferences
@@ -119,6 +124,21 @@ fun PreferenceNavigation(
         composable<ExpressiveShapesStudio>(
             deepLinks = getDeepLink(ExpressiveShapesStudio),
         ) { ExpressiveShapesStudioPreference() }
+        composable<ExpressiveMotionStudio>(
+            deepLinks = getDeepLink(ExpressiveMotionStudio),
+        ) { ExpressiveMotionStudioPreference() }
+        composable<ExpressiveSmartspaceStudio>(
+            deepLinks = getDeepLink(ExpressiveSmartspaceStudio),
+        ) { ExpressiveSmartspaceStudioPreference() }
+        composable<ExpressiveDrawerStudio>(
+            deepLinks = getDeepLink(ExpressiveDrawerStudio),
+        ) { ExpressiveDrawerStudioPreference() }
+        composable<ExpressiveEdgeStudio>(
+            deepLinks = getDeepLink(ExpressiveEdgeStudio),
+        ) { ExpressiveEdgeStudioPreference() }
+        composable<ExpressiveTabletStudio>(
+            deepLinks = getDeepLink(ExpressiveTabletStudio),
+        ) { ExpressiveTabletStudioPreference() }
 
         composable<General>(
             deepLinks = getDeepLink(General),

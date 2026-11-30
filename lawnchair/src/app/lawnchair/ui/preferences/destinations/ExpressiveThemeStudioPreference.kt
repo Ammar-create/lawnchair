@@ -21,6 +21,7 @@
 
 package app.lawnchair.ui.preferences.destinations
 
+import android.graphics.drawable.Drawable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,6 +86,7 @@ import app.lawnchair.ui.preferences.components.ThemeChoice
 import app.lawnchair.ui.preferences.components.WallpaperPreview
 import app.lawnchair.ui.preferences.components.WithWallpaper
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.theme.isSelectedThemeDark
 
 private val ThemeModeOptions = listOf(
     ThemeChoice.SYSTEM,
@@ -116,6 +118,7 @@ fun ExpressiveThemeStudioPreference(
     val currentTheme by themeAdapter.state
     val revealController = LocalThemeReveal.current
     val haptics = LocalExpressiveHaptics.current
+    val isDark = isSelectedThemeDark
 
     var themeModeOrigin by remember { mutableStateOf(Offset.Unspecified) }
     var palettePresetOrigin by remember { mutableStateOf(Offset.Unspecified) }
@@ -131,6 +134,7 @@ fun ExpressiveThemeStudioPreference(
                 wallpaper = wallpaper,
                 activePreset = settings.themePreset,
                 activeThemeChoice = currentTheme,
+                isDark = isDark,
                 onPreviewActionClick = {
                     haptics.perform(ExpressiveHapticEvent.SUCCESS)
                 },
@@ -145,6 +149,7 @@ fun ExpressiveThemeStudioPreference(
         StudioSectionCard(
             title = "Theme Mode",
             subtitle = "Switch between system, light, and dark surfaces with circular reveal",
+            isDark = isDark,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
@@ -197,6 +202,7 @@ fun ExpressiveThemeStudioPreference(
         StudioSectionCard(
             title = "Palette Preset",
             subtitle = "Choose between wallpaper-extracted Material You, Relay Ember, or OLED black",
+            isDark = isDark,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
@@ -282,6 +288,7 @@ fun ExpressiveThemeStudioPreference(
             StudioSectionCard(
                 title = "Haptic Feel",
                 subtitle = "Tune custom waveform intensity with live feedback on tap",
+                isDark = isDark,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 ExpressiveConnectedButtonGroup(
@@ -311,9 +318,10 @@ fun ExpressiveThemeStudioPreference(
 
 @Composable
 private fun ThemeHeroWallpaperCard(
-    wallpaper: android.graphics.drawable.Drawable?,
+    wallpaper: Drawable?,
     activePreset: ExpressiveThemePreset,
     activeThemeChoice: String,
+    isDark: Boolean,
     onPreviewActionClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -329,109 +337,141 @@ private fun ThemeHeroWallpaperCard(
         else -> "System"
     }
 
-    Box(
-        modifier = modifier
-            .height(252.dp)
-            .clip(ExpressiveShapes.Hero)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        colorScheme.primaryContainer,
-                        colorScheme.tertiaryContainer,
-                        colorScheme.surfaceContainerHighest,
-                    ),
-                ),
+    val overlayBrush = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                colorScheme.scrim.copy(alpha = 0.36f),
             ),
-    ) {
-        if (wallpaper != null) {
-            WallpaperPreview(
-                wallpaper = wallpaper,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                colorScheme.surfaceContainerLowest.copy(alpha = 0.28f),
+                colorScheme.primaryContainer.copy(alpha = 0.64f),
+            ),
+        )
+    }
 
+    val outerBorder = if (isDark) {
+        null
+    } else {
+        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.28f))
+    }
+
+    val innerCardColor = if (isDark) {
+        colorScheme.surfaceContainerHigh
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.94f)
+    }
+
+    val innerCardBorder = BorderStroke(
+        width = 1.dp,
+        color = colorScheme.outlineVariant.copy(alpha = if (isDark) 0.40f else 0.28f),
+    )
+
+    Surface(
+        modifier = modifier.height(252.dp),
+        shape = ExpressiveShapes.Hero,
+        border = outerBorder,
+        color = Color.Transparent,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
+                    Brush.linearGradient(
                         colors = listOf(
-                            Color.Transparent,
-                            colorScheme.scrim.copy(alpha = 0.28f),
+                            colorScheme.primaryContainer,
+                            colorScheme.tertiaryContainer,
+                            if (isDark) colorScheme.surfaceContainerHighest else colorScheme.surfaceContainerLowest,
                         ),
                     ),
                 ),
-        )
-
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(16.dp),
-            shape = SmoothRoundedShape(28.dp),
-            color = colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
         ) {
-            Column(
+            if (wallpaper != null) {
+                WallpaperPreview(
+                    wallpaper = wallpaper,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            Box(
                 modifier = Modifier
+                    .fillMaxSize()
+                    .background(overlayBrush),
+            )
+
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                shape = SmoothRoundedShape(28.dp),
+                color = innerCardColor,
+                border = innerCardBorder,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = presetLabel,
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            color = colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = presetLabel,
+                                style = MaterialTheme.typography.titleMediumEmphasized,
+                                color = colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "$modeLabel mode · Live Material tokens",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HeroTokenPill(
+                            label = "Primary",
+                            containerColor = colorScheme.primaryContainer,
+                            contentColor = colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            text = "$modeLabel mode · Live Material tokens",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        HeroTokenPill(
+                            label = "Secondary",
+                            containerColor = colorScheme.secondaryContainer,
+                            contentColor = colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        HeroTokenPill(
+                            label = "Tertiary",
+                            containerColor = colorScheme.tertiaryContainer,
+                            contentColor = colorScheme.onTertiaryContainer,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    HeroTokenPill(
-                        label = "Primary",
-                        containerColor = colorScheme.primaryContainer,
-                        contentColor = colorScheme.onPrimaryContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    HeroTokenPill(
-                        label = "Secondary",
-                        containerColor = colorScheme.secondaryContainer,
-                        contentColor = colorScheme.onSecondaryContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    HeroTokenPill(
-                        label = "Tertiary",
-                        containerColor = colorScheme.tertiaryContainer,
-                        contentColor = colorScheme.onTertiaryContainer,
-                        modifier = Modifier.weight(1f),
+                    ExpressivePrimaryButton(
+                        text = "Live Palette Preview",
+                        icon = Icons.Rounded.AutoAwesome,
+                        onClick = onPreviewActionClick,
+                        size = ExpressivePrimaryButtonSize.Medium,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-
-                ExpressivePrimaryButton(
-                    text = "Live Palette Preview",
-                    icon = Icons.Rounded.AutoAwesome,
-                    onClick = onPreviewActionClick,
-                    size = ExpressivePrimaryButtonSize.Medium,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
@@ -515,13 +555,16 @@ private fun LiveSwatchStrip(
 private fun StudioSectionCard(
     title: String,
     subtitle: String,
+    isDark: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = SmoothRoundedShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surfaceContainerLowest,
+        border = if (isDark) null else BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.28f)),
     ) {
         Column(
             modifier = Modifier
@@ -533,12 +576,12 @@ private fun StudioSectionCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colorScheme.onSurface,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colorScheme.onSurfaceVariant,
                 )
             }
             content()

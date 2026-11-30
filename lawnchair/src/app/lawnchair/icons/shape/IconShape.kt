@@ -20,11 +20,15 @@
 package app.lawnchair.icons.shape
 
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.PointF
+import android.graphics.RectF
 import android.graphics.Region
 import android.util.Log
 import android.util.PathParser
+import androidx.graphics.shapes.toPath
+import app.lawnchair.ui.expressive.MaterialShapeCatalog
 import com.android.launcher3.Utilities
 import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.graphics.ThemeManager
@@ -151,6 +155,37 @@ sealed class IconShape {
         }
 
         override fun getMaskPath(): Path = Path(cachedPath)
+    }
+
+    class ExpressivePolygon(
+        val shapeId: String,
+    ) : PathBased(
+        key = "m3e:$shapeId",
+        svgPathString = EXPRESSIVE_FALLBACK_CIRCLE_SVG,
+    ) {
+        override fun getMaskPath(): Path {
+            val androidPath = MaterialShapeCatalog.polygonOf(shapeId).toPath()
+            val bounds = RectF()
+            androidPath.computeBounds(bounds, true)
+            if (bounds.width() > 0f && bounds.height() > 0f) {
+                val scale = minOf(100f / bounds.width(), 100f / bounds.height())
+                val matrix = Matrix().apply {
+                    postTranslate(-bounds.centerX(), -bounds.centerY())
+                    postScale(scale, scale)
+                    postTranslate(50f, 50f)
+                }
+                androidPath.transform(matrix)
+            }
+            return androidPath
+        }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is ExpressivePolygon) return false
+            return shapeId == other.shapeId
+        }
+
+        override fun hashCode(): Int = shapeId.hashCode()
     }
 
     open class CornerBased(
@@ -538,8 +573,14 @@ sealed class IconShape {
             "stretched" -> Stretched
             "vessel" -> Vessel
             "" -> null
-            else -> CustomCornerBased.fromStringOrNull(value)
+            else -> when {
+                value.startsWith("m3e:") -> ExpressivePolygon(value.removePrefix("m3e:"))
+                else -> CustomCornerBased.fromStringOrNull(value)
+            }
         }
+
+        private const val EXPRESSIVE_FALLBACK_CIRCLE_SVG =
+            "M50,0 C77.6,0 100,22.4 100,50 C100,77.6 77.6,100 50,100 C22.4,100 0,77.6 0,50 C0,22.4 22.4,0 50,0 Z"
 
         /**
          * Returns `true` when [iconShape] serializes as a valid custom `v1|...` corner shape.

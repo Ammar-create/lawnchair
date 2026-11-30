@@ -21,10 +21,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
@@ -36,15 +41,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.theme.toComposeColorScheme
+import app.lawnchair.ui.expressive.ExpressiveCornerStyle
 import app.lawnchair.ui.expressive.ExpressiveMotion
 import app.lawnchair.ui.expressive.ExpressiveSettingsState
 import app.lawnchair.ui.expressive.ExpressiveThemeMode
@@ -54,6 +68,7 @@ import app.lawnchair.ui.expressive.LocalExpressiveMotion
 import app.lawnchair.ui.expressive.LocalThemeReveal
 import app.lawnchair.ui.expressive.RelayEmberDark
 import app.lawnchair.ui.expressive.RelayEmberLight
+import app.lawnchair.ui.expressive.SmoothRoundedShape
 import app.lawnchair.ui.expressive.ThemeRevealHost
 import app.lawnchair.ui.expressive.animateExpressiveColorScheme
 import app.lawnchair.ui.expressive.applySurfaceMode
@@ -64,6 +79,7 @@ import app.lawnchair.ui.expressive.withScriptTrackingGuard
 import app.lawnchair.ui.preferences.components.ThemeChoice
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.Utilities
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -81,7 +97,10 @@ fun LawnchairTheme(
     }
 
     val targetColorScheme = when (settings.themePreset) {
-        ExpressiveThemePreset.DYNAMIC_WALLPAPER -> getColorScheme(darkTheme = darkTheme)
+        ExpressiveThemePreset.DYNAMIC_WALLPAPER -> {
+            val base = getColorScheme(darkTheme = darkTheme)
+            if (!darkTheme) base.refineLightSurfaceLadderIfNeeded() else base
+        }
         ExpressiveThemePreset.RELAY_EMBER -> if (darkTheme) RelayEmberDark else RelayEmberLight
         ExpressiveThemePreset.PURE_BLACK -> getColorScheme(darkTheme = darkTheme).applySurfaceMode(
             mode = ExpressiveThemeMode.OLED,
@@ -92,6 +111,12 @@ fun LawnchairTheme(
         target = targetColorScheme,
         reduced = settings.reducedMotion,
     )
+    val dynamicShapes = remember(settings.cornerStyle, settings.cornerScale) {
+        buildDynamicShapes(
+            cornerStyle = settings.cornerStyle,
+            cornerScale = settings.cornerScale,
+        )
+    }
     val guardedTypography = Typography.withScriptTrackingGuard()
     val expressiveMotion = remember(settings.reducedMotion) {
         ExpressiveMotion(reduced = settings.reducedMotion)
@@ -107,7 +132,7 @@ fun LawnchairTheme(
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
             typography = guardedTypography,
-            shapes = Shapes,
+            shapes = dynamicShapes,
             motionScheme = expressiveMotion.scheme,
         ) {
             ThemeRevealHost(
@@ -117,6 +142,118 @@ fun LawnchairTheme(
                 content()
             }
         }
+    }
+}
+
+private fun ColorScheme.refineLightSurfaceLadderIfNeeded(): ColorScheme {
+    val surfaceLum = surface.luminance()
+    val isMuddySurface = surfaceLum < 0.94f
+    val isLowContrastLadder =
+        abs(surfaceLum - surfaceContainerLow.luminance()) < 0.015f ||
+            abs(surfaceContainerLow.luminance() - surfaceContainer.luminance()) < 0.015f
+    if (!isMuddySurface && !isLowContrastLadder) return this
+    return copy(
+        background = ComposeColor(0xFFF9F9FC),
+        surface = ComposeColor(0xFFF9F9FC),
+        surfaceBright = ComposeColor(0xFFF9F9FC),
+        surfaceContainerLowest = ComposeColor(0xFFFFFFFF),
+        surfaceContainerLow = ComposeColor(0xFFF3F3F8),
+        surfaceContainer = ComposeColor(0xFFECECF3),
+        surfaceContainerHigh = ComposeColor(0xFFE5E5EE),
+        surfaceContainerHighest = ComposeColor(0xFFDFDFE9),
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun buildDynamicShapes(
+    cornerStyle: ExpressiveCornerStyle,
+    cornerScale: Float,
+): Shapes {
+    val scale = cornerScale.coerceIn(0.5f, 1.5f)
+    fun cornerShape(baseDp: Float): CornerBasedShape {
+        val radius = (baseDp * scale).dp
+        return when (cornerStyle) {
+            ExpressiveCornerStyle.SQUIRCLE -> SmoothCornerBasedShape(radius)
+            ExpressiveCornerStyle.ROUNDED -> RoundedCornerShape(radius)
+            ExpressiveCornerStyle.CUT -> CutCornerShape(radius)
+        }
+    }
+    return Shapes(
+        extraSmall = cornerShape(4f),
+        small = cornerShape(8f),
+        medium = cornerShape(12f),
+        large = cornerShape(16f),
+        largeIncreased = cornerShape(20f),
+        extraLarge = cornerShape(28f),
+        extraLargeIncreased = cornerShape(32f),
+        extraExtraLarge = cornerShape(48f),
+    )
+}
+
+private class SmoothCornerBasedShape(
+    topStart: CornerSize,
+    topEnd: CornerSize,
+    bottomEnd: CornerSize,
+    bottomStart: CornerSize,
+    private val smoothing: Float = 0.6f,
+) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
+    constructor(all: Dp, smoothing: Float = 0.6f) : this(
+        topStart = CornerSize(all),
+        topEnd = CornerSize(all),
+        bottomEnd = CornerSize(all),
+        bottomStart = CornerSize(all),
+        smoothing = smoothing,
+    )
+
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        layoutDirection: LayoutDirection,
+    ): Outline = SmoothRoundedShape(
+        topStart = topStart.dp,
+        topEnd = topEnd.dp,
+        bottomEnd = bottomEnd.dp,
+        bottomStart = bottomStart.dp,
+        smoothing = smoothing,
+    ).createOutline(
+        size = size,
+        layoutDirection = layoutDirection,
+        density = Density(1f),
+    )
+
+    override fun copy(
+        topStart: CornerSize,
+        topEnd: CornerSize,
+        bottomEnd: CornerSize,
+        bottomStart: CornerSize,
+    ): CornerBasedShape = SmoothCornerBasedShape(
+        topStart = topStart,
+        topEnd = topEnd,
+        bottomEnd = bottomEnd,
+        bottomStart = bottomStart,
+        smoothing = smoothing,
+    )
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SmoothCornerBasedShape) return false
+        return topStart == other.topStart &&
+            topEnd == other.topEnd &&
+            bottomEnd == other.bottomEnd &&
+            bottomStart == other.bottomStart &&
+            smoothing == other.smoothing
+    }
+
+    override fun hashCode(): Int {
+        var result = topStart.hashCode()
+        result = 31 * result + topEnd.hashCode()
+        result = 31 * result + bottomEnd.hashCode()
+        result = 31 * result + bottomStart.hashCode()
+        result = 31 * result + smoothing.hashCode()
+        return result
     }
 }
 

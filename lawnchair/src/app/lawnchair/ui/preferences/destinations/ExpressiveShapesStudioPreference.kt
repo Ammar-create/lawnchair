@@ -72,6 +72,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.icons.shape.IconShape
+import app.lawnchair.preferences.getAdapter
+import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.expressive.CookieHorizontalSlider
 import app.lawnchair.ui.expressive.ExpressiveConnectedButtonGroup
 import app.lawnchair.ui.expressive.ExpressiveCornerStyle
@@ -92,6 +95,7 @@ import app.lawnchair.ui.expressive.rememberExpressiveSettingsStore
 import app.lawnchair.ui.preferences.components.WallpaperPreview
 import app.lawnchair.ui.preferences.components.WithWallpaper
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.theme.isSelectedThemeDark
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -107,7 +111,10 @@ fun ExpressiveShapesStudioPreference(
 ) {
     val store = rememberExpressiveSettingsStore()
     val settings by store.state.collectAsStateWithLifecycle()
+    val iconShapeAdapter = preferenceManager2().iconShape.getAdapter()
     val haptics = LocalExpressiveHaptics.current
+    val isDark = isSelectedThemeDark
+    val colorScheme = MaterialTheme.colorScheme
 
     val allShapes = MaterialShapeCatalog.all
     val allPolygons = remember { allShapes.map { it.polygon } }
@@ -129,6 +136,17 @@ fun ExpressiveShapesStudioPreference(
         visibleShapes.chunked(columns)
     }
 
+    val cardContainerColor = if (isDark) {
+        colorScheme.surfaceContainerLow
+    } else {
+        colorScheme.surfaceContainerLowest
+    }
+    val cardBorder = if (isDark) {
+        null
+    } else {
+        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.28f))
+    }
+
     PreferenceLayout(
         label = "Shapes & Surfaces",
         modifier = modifier,
@@ -141,6 +159,7 @@ fun ExpressiveShapesStudioPreference(
                 polygons = allPolygons,
                 currentIndex = selectedIndex,
                 selectedEntry = selectedEntry,
+                isDark = isDark,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -167,7 +186,8 @@ fun ExpressiveShapesStudioPreference(
                 .padding(horizontal = 16.dp)
                 .expressiveEntrance(index = 2),
             shape = SmoothRoundedShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = cardContainerColor,
+            border = cardBorder,
         ) {
             Column(
                 modifier = Modifier
@@ -183,12 +203,12 @@ fun ExpressiveShapesStudioPreference(
                     Text(
                         text = selectedFamily?.name ?: "All Material Shapes",
                         style = MaterialTheme.typography.titleSmallEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colorScheme.onSurface,
                     )
                     Text(
                         text = "${visibleShapes.size} shapes",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant,
                     )
                 }
 
@@ -201,9 +221,11 @@ fun ExpressiveShapesStudioPreference(
                             ShapeGridCell(
                                 entry = entry,
                                 selected = entry.id == selectedEntry.id,
+                                isDark = isDark,
                                 onClick = {
                                     haptics.perform(ExpressiveHapticEvent.SELECTION)
                                     store.setSelectedIconShapeId(entry.id)
+                                    iconShapeAdapter.onChange(IconShape.ExpressivePolygon(entry.id))
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -221,6 +243,7 @@ fun ExpressiveShapesStudioPreference(
             cornerStyle = settings.cornerStyle,
             cornerScale = settings.cornerScale,
             surfaceContrast = settings.surfaceContrast,
+            isDark = isDark,
             onCornerStyleChange = { style ->
                 haptics.perform(ExpressiveHapticEvent.SELECTION)
                 store.setCornerStyle(style)
@@ -251,96 +274,140 @@ private fun MorphBlobWallpaperStage(
     polygons: List<androidx.graphics.shapes.RoundedPolygon>,
     currentIndex: Int,
     selectedEntry: MaterialShapeEntry,
+    isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-
-    Box(
-        modifier = modifier
-            .height(232.dp)
-            .clip(ExpressiveShapes.Hero)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        colorScheme.secondaryContainer,
-                        colorScheme.primaryContainer,
-                        colorScheme.surfaceContainerHighest,
-                    ),
-                ),
+    val overlayBrush = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                colorScheme.scrim.copy(alpha = 0.36f),
             ),
-    ) {
-        if (wallpaper != null) {
-            WallpaperPreview(
-                wallpaper = wallpaper,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                colorScheme.surfaceContainerLowest.copy(alpha = 0.54f),
+                colorScheme.primaryContainer.copy(alpha = 0.72f),
+            ),
+        )
+    }
+    val outerBorder = if (isDark) {
+        null
+    } else {
+        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.28f))
+    }
+    val pillColor = if (isDark) {
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.94f)
+    }
+    val subtitleColor = if (isDark) {
+        Color.White.copy(alpha = 0.86f)
+    } else {
+        colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+    }
 
+    Surface(
+        modifier = modifier.height(244.dp),
+        shape = ExpressiveShapes.Hero,
+        border = outerBorder,
+        color = Color.Transparent,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
+                    Brush.linearGradient(
                         colors = listOf(
-                            Color.Transparent,
-                            colorScheme.scrim.copy(alpha = 0.34f),
+                            colorScheme.secondaryContainer,
+                            colorScheme.primaryContainer,
+                            if (isDark) colorScheme.surfaceContainerHighest else colorScheme.surfaceContainerLowest,
                         ),
                     ),
                 ),
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            MorphBlob(
-                polygons = polygons,
-                currentIndex = currentIndex,
-                modifier = Modifier.size(112.dp),
-                color = colorScheme.primaryContainer,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Widgets,
-                    contentDescription = null,
-                    tint = colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(44.dp),
+            if (wallpaper != null) {
+                WallpaperPreview(
+                    wallpaper = wallpaper,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(overlayBrush),
+            )
 
-            Surface(
-                shape = ExpressiveShapes.Pill,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                MorphBlob(
+                    polygons = polygons,
+                    currentIndex = currentIndex,
+                    modifier = Modifier.size(108.dp),
+                    color = colorScheme.primaryContainer,
                 ) {
-                    Text(
-                        text = selectedEntry.name,
-                        style = MaterialTheme.typography.labelLargeEmphasized,
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Icon(
+                        imageVector = Icons.Rounded.Widgets,
+                        contentDescription = null,
+                        tint = colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(44.dp),
                     )
-                    Surface(
-                        shape = ExpressiveShapes.Pill,
-                        color = colorScheme.secondaryContainer,
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Surface(
+                    shape = ExpressiveShapes.Pill,
+                    color = pillColor,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = colorScheme.outlineVariant.copy(alpha = if (isDark) 0.45f else 0.28f),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = selectedEntry.family.name,
-                            style = MaterialTheme.typography.labelSmallEmphasized,
-                            color = colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            text = selectedEntry.name,
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        Surface(
+                            shape = ExpressiveShapes.Pill,
+                            color = colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = selectedEntry.family.name,
+                                style = MaterialTheme.typography.labelSmallEmphasized,
+                                color = colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Applies to Home Screen & App Drawer icons",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subtitleColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -398,6 +465,7 @@ private fun ShapeFamilyFilterRow(
 private fun ShapeGridCell(
     entry: MaterialShapeEntry,
     selected: Boolean,
+    isDark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -406,11 +474,17 @@ private fun ShapeGridCell(
     val interactionSource = remember { MutableInteractionSource() }
     val normalizedShape = remember(entry.id) { NormalizedMaterialShape(entry.polygon) }
 
+    val unselectedTileColor = if (isDark) {
+        colorScheme.surfaceContainerHigh
+    } else {
+        colorScheme.surfaceContainerLow
+    }
+
     val tileColor by animateColorAsState(
         targetValue = if (selected) {
             colorScheme.primaryContainer
         } else {
-            colorScheme.surfaceContainerHigh
+            unselectedTileColor
         },
         animationSpec = motion.effectsFast(),
         label = "ShapeCellTileColor",
@@ -419,7 +493,7 @@ private fun ShapeGridCell(
         targetValue = if (selected) {
             colorScheme.primary
         } else {
-            colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+            colorScheme.onSurfaceVariant.copy(alpha = 0.76f)
         },
         animationSpec = motion.effectsFast(),
         label = "ShapeCellGlyphColor",
@@ -473,6 +547,7 @@ private fun SurfaceCornerControlsSection(
     cornerStyle: ExpressiveCornerStyle,
     cornerScale: Float,
     surfaceContrast: Float,
+    isDark: Boolean,
     onCornerStyleChange: (ExpressiveCornerStyle) -> Unit,
     onCornerScaleChange: (Float) -> Unit,
     onCornerScaleDetentSnap: () -> Unit,
@@ -499,7 +574,8 @@ private fun SurfaceCornerControlsSection(
     Surface(
         modifier = modifier,
         shape = SmoothRoundedShape(24.dp),
-        color = colorScheme.surfaceContainerLow,
+        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surfaceContainerLowest,
+        border = if (isDark) null else BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.28f)),
     ) {
         Column(
             modifier = Modifier

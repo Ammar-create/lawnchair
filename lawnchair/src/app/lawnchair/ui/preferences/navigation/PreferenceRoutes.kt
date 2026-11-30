@@ -50,6 +50,31 @@ data object ExpressiveShapesStudio : PreferenceRootRoute, PreferenceDeepLink {
 }
 
 @Serializable
+data object ExpressiveMotionStudio : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/expressive-motion-studio"
+}
+
+@Serializable
+data object ExpressiveSmartspaceStudio : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/expressive-smartspace-studio"
+}
+
+@Serializable
+data object ExpressiveDrawerStudio : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/expressive-drawer-studio"
+}
+
+@Serializable
+data object ExpressiveEdgeStudio : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/expressive-edge-studio"
+}
+
+@Serializable
+data object ExpressiveTabletStudio : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/expressive-tablet-studio"
+}
+
+@Serializable
 data object General : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/general"
 }

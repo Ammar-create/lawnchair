@@ -41,6 +41,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.coroutines.resume
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -90,7 +92,7 @@ class ThemeRevealController {
     private var nextId: Long = 0L
 
     internal var isAttached: Boolean = false
-    internal var pendingReveal by mutableStateOf<PendingThemeReveal?>(null)
+    internal val requests = Channel<PendingThemeReveal>(Channel.CONFLATED)
     internal var isRevealing by mutableStateOf(false)
 
     var lastOrigin: Offset by mutableStateOf(Offset.Unspecified)
@@ -113,21 +115,18 @@ class ThemeRevealController {
         if (origin != Offset.Unspecified) {
             lastOrigin = origin
         }
+        val resolvedOrigin = if (origin != Offset.Unspecified) origin else lastOrigin
         if (!isAttached) {
             onThemeSwitch()
             return
         }
-        pendingReveal = PendingThemeReveal(
-            id = ++nextId,
-            origin = if (origin != Offset.Unspecified) origin else lastOrigin,
-            onThemeSwitch = onThemeSwitch,
+        requests.trySend(
+            PendingThemeReveal(
+                id = ++nextId,
+                origin = resolvedOrigin,
+                onThemeSwitch = onThemeSwitch,
+            ),
         )
-    }
-
-    internal fun consumePending(id: Long) {
-        if (pendingReveal?.id == id) {
-            pendingReveal = null
-        }
     }
 }
 
@@ -209,6 +208,8 @@ fun ThemeRevealHost(
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
+    val currentReduced by rememberUpdatedState(reduced)
+    val currentView by rememberUpdatedState(view)
     var snapshotBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var snapshotImage by remember { mutableStateOf<ImageBitmap?>(null) }
     var activeOrigin by remember { mutableStateOf(Offset.Unspecified) }
@@ -228,53 +229,52 @@ fun ThemeRevealHost(
         }
     }
 
-    val pending = controller.pendingReveal
-    LaunchedEffect(pending?.id) {
-        val request = pending ?: return@LaunchedEffect
-        controller.consumePending(request.id)
-
-        if (reduced || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            request.onThemeSwitch()
-            return@LaunchedEffect
-        }
-
-        val window = view.context.findActivity()?.window
-        if (window == null || view.width <= 0 || view.height <= 0) {
-            request.onThemeSwitch()
-            return@LaunchedEffect
-        }
-
-        val captured = captureViewWithPixelCopy(window, view)
-        if (captured == null) {
-            request.onThemeSwitch()
-            return@LaunchedEffect
-        }
-
-        snapshotBitmap?.let { previous ->
-            if (!previous.isRecycled) previous.recycle()
-        }
-        snapshotBitmap = captured
-        snapshotImage = captured.asImageBitmap()
-        activeOrigin = request.origin
-        controller.isRevealing = true
-
-        try {
-            revealProgress.snapTo(0f)
-            request.onThemeSwitch()
-            // Allow one frame for the new theme to compose underneath the frozen snapshot.
-            withFrameNanos { }
-            revealProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = RevealEffectsSpring,
-            )
-        } finally {
-            controller.isRevealing = false
-            snapshotImage = null
-            if (!captured.isRecycled) {
-                captured.recycle()
+    LaunchedEffect(controller) {
+        for (request in controller.requests) {
+            if (currentReduced || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                request.onThemeSwitch()
+                continue
             }
-            if (snapshotBitmap === captured) {
-                snapshotBitmap = null
+
+            val targetView = currentView
+            val window = targetView.context.findActivity()?.window
+            if (window == null || targetView.width <= 0 || targetView.height <= 0) {
+                request.onThemeSwitch()
+                continue
+            }
+
+            val captured = captureViewWithPixelCopy(window, targetView)
+            if (captured == null) {
+                request.onThemeSwitch()
+                continue
+            }
+
+            snapshotBitmap?.let { previous ->
+                if (!previous.isRecycled) previous.recycle()
+            }
+            snapshotBitmap = captured
+            snapshotImage = captured.asImageBitmap()
+            activeOrigin = request.origin
+            controller.isRevealing = true
+
+            try {
+                revealProgress.snapTo(0f)
+                request.onThemeSwitch()
+                // Allow one frame for the new theme to compose underneath the frozen snapshot.
+                withFrameNanos { }
+                revealProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = RevealEffectsSpring,
+                )
+            } finally {
+                controller.isRevealing = false
+                snapshotImage = null
+                if (!captured.isRecycled) {
+                    captured.recycle()
+                }
+                if (snapshotBitmap === captured) {
+                    snapshotBitmap = null
+                }
             }
         }
     }

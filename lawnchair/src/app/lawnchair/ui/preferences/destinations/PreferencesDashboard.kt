@@ -863,6 +863,7 @@ private fun ExpressiveBentoTile(
 ) {
     val cardShape = remember { SmoothRoundedShape(26.dp) }
     val interactionSource = remember { MutableInteractionSource() }
+    val selectedBorderColor = MaterialTheme.colorScheme.primary
 
     Surface(
         shape = cardShape,
@@ -874,7 +875,7 @@ private fun ExpressiveBentoTile(
             .addIf(tile.isSelected) {
                 Modifier.border(
                     width = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = selectedBorderColor,
                     shape = cardShape,
                 )
             }

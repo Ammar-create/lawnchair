@@ -26,6 +26,13 @@ import android.os.Bundle
 import android.util.Pair
 import android.view.Display
 import android.view.View
+import kotlinx.coroutines.flow.map
+import app.lawnchair.ui.theme.LawnchairTheme
+import app.lawnchair.ui.expressive.ExpressiveSettingsStore
+import app.lawnchair.ui.expressive.ExpressiveEdgePanelOverlay
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.platform.ComposeView
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.window.SplashScreen
 import androidx.core.view.WindowInsetsCompat
@@ -167,6 +174,30 @@ class LawnchairLauncher : QuickstepLauncher() {
             defaultOverlay.setEnableFeed(enable)
         }.launchIn(scope = lifecycleScope)
         launcher.stateManager.addStateListener(clearSearchStateListener)
+
+        val edgePanelView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            visibility = View.GONE
+            setContent {
+                LawnchairTheme {
+                    ExpressiveEdgePanelOverlay()
+                }
+            }
+        }
+        dragLayer.addView(
+            edgePanelView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        ExpressiveSettingsStore.getInstance(this).state
+            .map { it.edgePanelEnabled }
+            .distinctUntilChanged()
+            .onEach { enabled ->
+                edgePanelView.visibility = if (enabled) View.VISIBLE else View.GONE
+            }
+            .launchIn(scope = lifecycleScope)
 
         if (prefs.autoLaunchRoot.get()) {
             lifecycleScope.launch {

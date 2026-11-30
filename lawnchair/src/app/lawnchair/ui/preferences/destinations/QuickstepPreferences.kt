@@ -1,6 +1,29 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package app.lawnchair.ui.preferences.destinations
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import app.lawnchair.ui.expressive.CookieHorizontalSlider
+import app.lawnchair.ui.expressive.ExpressiveAnimatedSwitch
+import app.lawnchair.ui.expressive.ExpressiveHapticEvent
+import app.lawnchair.ui.expressive.LocalExpressiveHaptics
+import app.lawnchair.ui.expressive.SmoothRoundedShape
+import app.lawnchair.ui.expressive.WaveSlider
+import kotlin.math.roundToInt
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -75,6 +98,116 @@ fun QuickstepPreferences(
         modifier = modifier,
     ) {
         if (!LawnchairApp.isRecentsEnabled) QuickSwitchIgnoredWarning()
+
+        // Expressive QuickStep Surfaces (wired to real wallpaperBlur & windowCornerRadius prefs)
+        val haptics = LocalExpressiveHaptics.current
+        val enableBlur by prefs.enableWallpaperBlur.observeAsState()
+        val blurRadius by prefs.wallpaperBlur.observeAsState()
+        val overrideCorners by prefs.overrideWindowCornerRadius.observeAsState()
+        val cornerRadiusVal by prefs.windowCornerRadius.observeAsState()
+        val previewCornerDp = (if (overrideCorners) cornerRadiusVal.coerceIn(0, 120) * 0.28f else 22f).dp
+
+        Surface(
+            shape = SmoothRoundedShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Recents & Blur Surfaces",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(92.dp)
+                        .clip(SmoothRoundedShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = SmoothRoundedShape(previewCornerDp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(60.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Blur ${if (enableBlur) "${blurRadius}px" else "Off"} · Corners ${if (overrideCorners) "${cornerRadiusVal}px" else "Auto"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Wallpaper & Overview Blur",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    ExpressiveAnimatedSwitch(
+                        checked = enableBlur,
+                        onCheckedChange = {
+                            haptics.perform(if (it) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
+                            prefs.enableWallpaperBlur.set(it)
+                        },
+                    )
+                }
+                ExpandAndShrink(visible = enableBlur) {
+                    WaveSlider(
+                        value = blurRadius.toFloat().coerceIn(0f, 100f),
+                        onValueChange = { prefs.wallpaperBlur.set(it.roundToInt()) },
+                        valueRange = 0f..100f,
+                        onValueChangeFinished = { haptics.perform(ExpressiveHapticEvent.LIGHT) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Custom Recents Card Corners",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    ExpressiveAnimatedSwitch(
+                        checked = overrideCorners,
+                        onCheckedChange = {
+                            haptics.perform(if (it) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
+                            prefs.overrideWindowCornerRadius.set(it)
+                        },
+                    )
+                }
+                ExpandAndShrink(visible = overrideCorners) {
+                    CookieHorizontalSlider(
+                        value = cornerRadiusVal.toFloat().coerceIn(0f, 120f),
+                        onValueChange = { prefs.windowCornerRadius.set(it.roundToInt()) },
+                        valueRange = 0f..120f,
+                        centerSnapValue = 60f,
+                        onDetentSnap = { haptics.perform(ExpressiveHapticEvent.DRAG_SNAP) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
         val recentsTranslucentBackground by prefs.recentsTranslucentBackground.observeAsState()
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
             SwitchPreference(

@@ -27,10 +27,14 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.ui.expressive.ExpressiveHapticEvent
+import app.lawnchair.ui.expressive.LocalExpressiveHaptics
+import app.lawnchair.ui.expressive.SmoothRoundedShape
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.ui.util.preview.PreviewLawnchair
@@ -48,6 +52,18 @@ fun PreferenceCategory(
     description: String? = null,
 ) {
     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
+    val haptics = LocalExpressiveHaptics.current
+    val badgeBg = if (isSelected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val badgeTint = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
     PreferenceTemplate(
         title = {
             Text(
@@ -63,18 +79,22 @@ fun PreferenceCategory(
         startWidget = {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(SmoothRoundedShape(12.dp))
+                    .background(badgeBg),
             ) {
                 Icon(
                     painter = painterResource(id = iconResource),
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                    tint = badgeTint,
                 )
             }
         },
         onClick = {
             mMSDLPlayerWrapper.playToken(MSDLToken.TAP_LOW_EMPHASIS)
+            haptics.perform(ExpressiveHapticEvent.SELECTION)
             onNavigate()
         },
     )

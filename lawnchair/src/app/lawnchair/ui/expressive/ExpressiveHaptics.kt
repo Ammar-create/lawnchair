@@ -18,6 +18,7 @@ package app.lawnchair.ui.expressive
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
@@ -74,22 +75,40 @@ private class WaveformSpec(
 @Stable
 class ExpressiveHaptics private constructor(
     private val vibrator: Vibrator?,
+    private val audioManager: AudioManager?,
     val preset: ExpressiveHapticPreset,
+    val soundEffectsEnabled: Boolean = false,
 ) {
     private val lastLightTickMs = AtomicLong(0L)
 
     constructor(
         context: Context,
         preset: ExpressiveHapticPreset = ExpressiveHapticPreset.ORION_WAVEFORM,
+        soundEffectsEnabled: Boolean = false,
     ) : this(
         vibrator = resolveVibrator(context),
+        audioManager = resolveAudioManager(context),
         preset = preset,
+        soundEffectsEnabled = soundEffectsEnabled,
     )
 
     operator fun invoke(event: ExpressiveHapticEvent) = perform(event)
 
     @SuppressLint("MissingPermission")
     fun perform(event: ExpressiveHapticEvent) {
+        if (soundEffectsEnabled) {
+            try {
+                val effect = when (event) {
+                    ExpressiveHapticEvent.TOGGLE_ON -> AudioManager.FX_KEYPRESS_SPACEBAR
+                    ExpressiveHapticEvent.TOGGLE_OFF -> AudioManager.FX_KEYPRESS_DELETE
+                    ExpressiveHapticEvent.SUCCESS -> AudioManager.FX_KEYPRESS_RETURN
+                    else -> AudioManager.FX_KEY_CLICK
+                }
+                audioManager?.playSoundEffect(effect, 0.6f)
+            } catch (_: RuntimeException) {
+                // Audio service unavailable.
+            }
+        }
         if (preset == ExpressiveHapticPreset.OFF) return
         val activeVibrator = vibrator ?: return
 
@@ -126,7 +145,9 @@ class ExpressiveHaptics private constructor(
     companion object {
         val NoOp: ExpressiveHaptics = ExpressiveHaptics(
             vibrator = null,
+            audioManager = null,
             preset = ExpressiveHapticPreset.OFF,
+            soundEffectsEnabled = false,
         )
 
         private val SELECTION_WAVE = WaveformSpec(
@@ -214,6 +235,13 @@ class ExpressiveHaptics private constructor(
             )
         }
 
+        private fun resolveAudioManager(context: Context): AudioManager? = try {
+            val appContext = context.applicationContext ?: context
+            appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        } catch (_: RuntimeException) {
+            null
+        }
+
         private fun resolveVibrator(context: Context): Vibrator? = try {
             val appContext = context.applicationContext ?: context
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -234,12 +262,17 @@ val LocalExpressiveHaptics = staticCompositionLocalOf { ExpressiveHaptics.NoOp }
 @Composable
 fun rememberExpressiveHaptics(
     preset: ExpressiveHapticPreset = ExpressiveHapticPreset.ORION_WAVEFORM,
+    soundEffectsEnabled: Boolean = false,
 ): ExpressiveHaptics {
-    if (LocalInspectionMode.current || preset == ExpressiveHapticPreset.OFF) {
+    if (LocalInspectionMode.current || (preset == ExpressiveHapticPreset.OFF && !soundEffectsEnabled)) {
         return ExpressiveHaptics.NoOp
     }
     val context = LocalContext.current
-    return remember(context, preset) {
-        ExpressiveHaptics(context = context, preset = preset)
+    return remember(context, preset, soundEffectsEnabled) {
+        ExpressiveHaptics(
+            context = context,
+            preset = preset,
+            soundEffectsEnabled = soundEffectsEnabled,
+        )
     }
 }

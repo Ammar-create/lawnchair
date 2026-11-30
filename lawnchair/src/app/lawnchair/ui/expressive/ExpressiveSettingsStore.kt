@@ -36,6 +36,10 @@ data class ExpressiveSettingsState(
     val bentoOrder: List<String> = emptyList(),
     val springStiffnessScale: Float = 1f,
     val springBounceScale: Float = 1f,
+    val uiSoundEffects: Boolean = false,
+    val edgePanelEnabled: Boolean = false,
+    val edgePanelSide: String = "right",
+    val edgePanelTriggerWidthDp: Float = 24f,
 )
 
 class ExpressiveSettingsStore private constructor(context: Context) {
@@ -71,6 +75,11 @@ class ExpressiveSettingsStore private constructor(context: Context) {
             .filter { it.isNotEmpty() }
         val springStiffnessScale = prefs.getFloat(KEY_SPRING_STIFFNESS_SCALE, 1f).coerceIn(0.6f, 1.5f)
         val springBounceScale = prefs.getFloat(KEY_SPRING_BOUNCE_SCALE, 1f).coerceIn(0.5f, 1.4f)
+        val uiSoundEffects = prefs.getBoolean(KEY_UI_SOUND_EFFECTS, false)
+        val edgePanelEnabled = prefs.getBoolean(KEY_EDGE_PANEL_ENABLED, false)
+        val edgePanelSide = prefs.getString(KEY_EDGE_PANEL_SIDE, "right")
+            ?.takeIf { it == "left" || it == "right" } ?: "right"
+        val edgePanelTriggerWidthDp = prefs.getFloat(KEY_EDGE_PANEL_WIDTH_DP, 24f).coerceIn(16f, 40f)
 
         return ExpressiveSettingsState(
             themePreset = themePreset,
@@ -84,6 +93,10 @@ class ExpressiveSettingsStore private constructor(context: Context) {
             bentoOrder = bentoOrder,
             springStiffnessScale = springStiffnessScale,
             springBounceScale = springBounceScale,
+            uiSoundEffects = uiSoundEffects,
+            edgePanelEnabled = edgePanelEnabled,
+            edgePanelSide = edgePanelSide,
+            edgePanelTriggerWidthDp = edgePanelTriggerWidthDp,
         )
     }
 
@@ -153,6 +166,28 @@ class ExpressiveSettingsStore private constructor(context: Context) {
         _state.update { it.copy(springBounceScale = clamped) }
     }
 
+    fun setUiSoundEffects(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_UI_SOUND_EFFECTS, enabled).apply()
+        _state.update { it.copy(uiSoundEffects = enabled) }
+    }
+
+    fun setEdgePanelEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_EDGE_PANEL_ENABLED, enabled).apply()
+        _state.update { it.copy(edgePanelEnabled = enabled) }
+    }
+
+    fun setEdgePanelSide(side: String) {
+        val cleaned = if (side == "left") "left" else "right"
+        prefs.edit().putString(KEY_EDGE_PANEL_SIDE, cleaned).apply()
+        _state.update { it.copy(edgePanelSide = cleaned) }
+    }
+
+    fun setEdgePanelTriggerWidthDp(widthDp: Float) {
+        val clamped = widthDp.coerceIn(16f, 40f)
+        prefs.edit().putFloat(KEY_EDGE_PANEL_WIDTH_DP, clamped).apply()
+        _state.update { it.copy(edgePanelTriggerWidthDp = clamped) }
+    }
+
     companion object {
         private const val PREFS_NAME = "lawnchair_expressive_prefs"
         private const val KEY_THEME_PRESET = "theme_preset"
@@ -166,6 +201,10 @@ class ExpressiveSettingsStore private constructor(context: Context) {
         private const val KEY_BENTO_ORDER = "bento_order"
         private const val KEY_SPRING_STIFFNESS_SCALE = "spring_stiffness_scale"
         private const val KEY_SPRING_BOUNCE_SCALE = "spring_bounce_scale"
+        private const val KEY_UI_SOUND_EFFECTS = "ui_sound_effects"
+        private const val KEY_EDGE_PANEL_ENABLED = "edge_panel_enabled"
+        private const val KEY_EDGE_PANEL_SIDE = "edge_panel_side"
+        private const val KEY_EDGE_PANEL_WIDTH_DP = "edge_panel_width_dp"
 
         @Volatile
         private var instance: ExpressiveSettingsStore? = null

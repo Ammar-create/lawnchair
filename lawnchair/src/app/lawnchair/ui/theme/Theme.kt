@@ -131,7 +131,7 @@ fun LawnchairTheme(
             bounceScale = settings.springBounceScale,
         )
     }
-    val haptics = rememberExpressiveHaptics(preset = settings.hapticPreset)
+    val haptics = rememberExpressiveHaptics(preset = settings.hapticPreset, soundEffectsEnabled = settings.uiSoundEffects)
     val revealController = rememberThemeRevealController()
 
     CompositionLocalProvider(

@@ -5,7 +5,7 @@
 
 package app.lawnchair.ui.preferences.destinations
 
-import androidx.compose.foundation.BorderStroke
+import android.graphics.drawable.Drawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,13 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,21 +36,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
-import app.lawnchair.ui.expressive.CookieHorizontalSlider
-import app.lawnchair.ui.expressive.ExpressiveAnimatedSwitch
 import app.lawnchair.ui.expressive.ExpressiveConnectedButtonGroup
-import app.lawnchair.ui.expressive.ExpressiveCornerStyle
 import app.lawnchair.ui.expressive.ExpressiveHapticEvent
-import app.lawnchair.ui.expressive.ExpressiveHapticPreset
-import app.lawnchair.ui.expressive.ExpressiveHaptics
+import app.lawnchair.ui.expressive.ExpressivePrimaryButton
+import app.lawnchair.ui.expressive.ExpressivePrimaryButtonSize
+import app.lawnchair.ui.expressive.ExpressiveShapes
 import app.lawnchair.ui.expressive.ExpressiveThemePreset
 import app.lawnchair.ui.expressive.LocalExpressiveHaptics
 import app.lawnchair.ui.expressive.LocalThemeReveal
@@ -59,9 +57,10 @@ import app.lawnchair.ui.expressive.SmoothRoundedShape
 import app.lawnchair.ui.expressive.rememberExpressiveSettingsStore
 import app.lawnchair.ui.expressive.trackRevealOrigin
 import app.lawnchair.ui.preferences.components.ThemeChoice
+import app.lawnchair.ui.preferences.components.WallpaperPreview
+import app.lawnchair.ui.preferences.components.WithWallpaper
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.theme.isSelectedThemeDark
-import kotlin.math.roundToInt
 
 private val ThemeModeOptions = listOf(
     ThemeChoice.SYSTEM,
@@ -75,28 +74,16 @@ private val PalettePresetOptions = listOf(
     ExpressiveThemePreset.PURE_BLACK,
 )
 
-private val CornerStyleOptions = listOf(
-    ExpressiveCornerStyle.SQUIRCLE,
-    ExpressiveCornerStyle.ROUNDED,
-    ExpressiveCornerStyle.CUT,
-)
-
-private val HapticPresetOptions = listOf(
-    ExpressiveHapticPreset.OFF,
-    ExpressiveHapticPreset.SUBTLE_TICK,
-    ExpressiveHapticPreset.ORION_WAVEFORM,
-    ExpressiveHapticPreset.HEAVY_EXPRESSIVE,
-)
-
 /**
- * Unified Theme, Surfaces, Motion & Haptics hub.
- * Every control maps directly to a live working Lawnchair theme, shape, motion, or haptic behavior.
+ * OG Expressive Theme & Material Studio:
+ * - Live Wallpaper Hero Card + animated 5-token palette swatch strip
+ * - Working System / Light / Dark and Dynamic / Relay Ember / Pure Black circular reveals
+ * (Motion & Haptics live cleanly in their dedicated Motion & Haptics playground)
  */
 @Composable
 fun ExpressiveThemeStudioPreference(
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val store = rememberExpressiveSettingsStore()
     val settings by store.state.collectAsStateWithLifecycle()
     val themeAdapter = preferenceManager().launcherTheme.getAdapter()
@@ -109,289 +96,307 @@ fun ExpressiveThemeStudioPreference(
     var palettePresetOrigin by remember { mutableStateOf(Offset.Unspecified) }
 
     PreferenceLayout(
-        label = "Theme & Motion",
+        label = "Theme & Material",
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Section 1: Theme Mode (System / Light / Dark)
-        StudioSectionLabel("APPEARANCE")
-        StudioSurfaceCard(isDark = isDark) {
-            Text(
-                text = "Theme Mode",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Switch between System, Light, and Dark mode",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            val activeChoice = if (currentTheme in ThemeModeOptions) currentTheme else ThemeChoice.SYSTEM
-            ExpressiveConnectedButtonGroup(
-                options = ThemeModeOptions,
-                selectedOption = activeChoice,
-                onOptionSelected = { choice ->
-                    haptics.perform(ExpressiveHapticEvent.MEDIUM)
-                    revealController.trigger(origin = themeModeOrigin) {
-                        themeAdapter.onChange(choice)
-                    }
+        // OG Live Wallpaper Hero Card
+        WithWallpaper(displayWallpaperButton = false) { wallpaper ->
+            ThemeHeroWallpaperCard(
+                wallpaper = wallpaper,
+                activePreset = settings.themePreset,
+                activeThemeChoice = currentTheme,
+                isDark = isDark,
+                onPreviewActionClick = {
+                    haptics.perform(ExpressiveHapticEvent.SUCCESS)
                 },
-                label = { choice ->
-                    when (choice) {
-                        ThemeChoice.LIGHT -> "Light"
-                        ThemeChoice.DARK -> "Dark"
-                        else -> "System"
-                    }
-                },
-                icon = { choice ->
-                    when (choice) {
-                        ThemeChoice.LIGHT -> Icons.Rounded.LightMode
-                        ThemeChoice.DARK -> Icons.Rounded.DarkMode
-                        else -> Icons.Rounded.BrightnessAuto
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .trackRevealOrigin(revealController)
-                    .onGloballyPositioned { coords ->
-                        if (coords.isAttached) {
-                            val pos = coords.positionInRoot()
-                            themeModeOrigin = Offset(
-                                x = pos.x + coords.size.width / 2f,
-                                y = pos.y + coords.size.height / 2f,
-                            )
-                        }
-                    },
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
 
-        // Section 2: Palette Preset
-        StudioSurfaceCard(isDark = isDark) {
-            Text(
-                text = "Palette Preset",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Dynamic wallpaper colors, Relay Ember, or OLED Pure Black",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ExpressiveConnectedButtonGroup(
-                options = PalettePresetOptions,
-                selectedOption = settings.themePreset,
-                onOptionSelected = { preset ->
-                    haptics.perform(ExpressiveHapticEvent.MEDIUM)
-                    revealController.trigger(origin = palettePresetOrigin) {
-                        store.setThemePreset(preset)
-                    }
-                },
-                label = { preset ->
-                    when (preset) {
-                        ExpressiveThemePreset.DYNAMIC_WALLPAPER -> "Dynamic"
-                        ExpressiveThemePreset.RELAY_EMBER -> "Relay Ember"
-                        ExpressiveThemePreset.PURE_BLACK -> "Pure Black"
-                    }
-                },
+        // Theme Mode (System / Light / Dark) with working circular PixelCopy reveal
+        Surface(
+            shape = SmoothRoundedShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .trackRevealOrigin(revealController)
-                    .onGloballyPositioned { coords ->
-                        if (coords.isAttached) {
-                            val pos = coords.positionInRoot()
-                            palettePresetOrigin = Offset(
-                                x = pos.x + coords.size.width / 2f,
-                                y = pos.y + coords.size.height / 2f,
-                            )
-                        }
-                    },
-            )
-        }
-
-        // Section 3: Live Surface Corners (directly controls MaterialTheme.shapes)
-        StudioSectionLabel("SURFACES")
-        StudioSurfaceCard(isDark = isDark) {
-            Text(
-                text = "Corner Style",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Reshapes cards, buttons, and tiles across settings",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ExpressiveConnectedButtonGroup(
-                options = CornerStyleOptions,
-                selectedOption = settings.cornerStyle,
-                onOptionSelected = { style ->
-                    haptics.perform(ExpressiveHapticEvent.SELECTION)
-                    store.setCornerStyle(style)
-                },
-                label = { style ->
-                    when (style) {
-                        ExpressiveCornerStyle.SQUIRCLE -> "Squircle"
-                        ExpressiveCornerStyle.ROUNDED -> "Rounded"
-                        ExpressiveCornerStyle.CUT -> "Cut"
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "Corner Roundness",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "Theme Mode",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "${(settings.cornerScale * 100f).roundToInt()}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = "Switch between System, Light, and Dark with circular reveal",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            CookieHorizontalSlider(
-                value = settings.cornerScale.coerceIn(0.5f, 1.5f),
-                onValueChange = { store.setCornerScale(it) },
-                valueRange = 0.5f..1.5f,
-                centerSnapValue = 1.0f,
-                onDetentSnap = { haptics.perform(ExpressiveHapticEvent.DRAG_SNAP) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        // Section 4: Motion & Haptics (single unified home — no duplicate sub-hub)
-        StudioSectionLabel("MOTION & HAPTICS")
-        StudioSurfaceCard(isDark = isDark) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.10f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Animation,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Reduced Motion",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Replace spring animations with instant transitions",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                ExpressiveAnimatedSwitch(
-                    checked = settings.reducedMotion,
-                    onCheckedChange = { enabled ->
-                        haptics.perform(
-                            if (enabled) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF,
-                        )
-                        store.setReducedMotion(enabled)
+                val activeChoice = if (currentTheme in ThemeModeOptions) currentTheme else ThemeChoice.SYSTEM
+                ExpressiveConnectedButtonGroup(
+                    options = ThemeModeOptions,
+                    selectedOption = activeChoice,
+                    onOptionSelected = { choice ->
+                        haptics.perform(ExpressiveHapticEvent.MEDIUM)
+                        revealController.trigger(origin = themeModeOrigin) {
+                            themeAdapter.onChange(choice)
+                        }
                     },
+                    label = { choice ->
+                        when (choice) {
+                            ThemeChoice.LIGHT -> "Light"
+                            ThemeChoice.DARK -> "Dark"
+                            else -> "System"
+                        }
+                    },
+                    icon = { choice ->
+                        when (choice) {
+                            ThemeChoice.LIGHT -> Icons.Rounded.LightMode
+                            ThemeChoice.DARK -> Icons.Rounded.DarkMode
+                            else -> Icons.Rounded.BrightnessAuto
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .trackRevealOrigin(revealController)
+                        .onGloballyPositioned { coords ->
+                            if (coords.isAttached) {
+                                val pos = coords.positionInRoot()
+                                themeModeOrigin = Offset(
+                                    x = pos.x + coords.size.width / 2f,
+                                    y = pos.y + coords.size.height / 2f,
+                                )
+                            }
+                        },
                 )
             }
         }
 
-        StudioSurfaceCard(isDark = isDark) {
-            Text(
-                text = "Haptic Feedback",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Adjust vibration intensity across controls",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ExpressiveConnectedButtonGroup(
-                options = HapticPresetOptions,
-                selectedOption = settings.hapticPreset,
-                onOptionSelected = { preset ->
-                    store.setHapticPreset(preset)
-                    if (preset != ExpressiveHapticPreset.OFF) {
-                        ExpressiveHaptics(context, preset).perform(ExpressiveHapticEvent.MEDIUM)
-                    }
-                },
-                label = { preset ->
-                    when (preset) {
-                        ExpressiveHapticPreset.OFF -> "Off"
-                        ExpressiveHapticPreset.SUBTLE_TICK -> "Subtle"
-                        ExpressiveHapticPreset.ORION_WAVEFORM -> "Default"
-                        ExpressiveHapticPreset.HEAVY_EXPRESSIVE -> "Crisp"
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun StudioSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-    )
-}
-
-@Composable
-private fun StudioSurfaceCard(
-    isDark: Boolean,
-    content: @Composable () -> Unit,
-) {
-    val borderColor = if (isDark) {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
-    Surface(
-        shape = SmoothRoundedShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-    ) {
-        Column(
+        // Palette Preset + Live 5-Token Swatch Strip
+        Surface(
+            shape = SmoothRoundedShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 16.dp),
         ) {
-            content()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Palette Preset",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Wallpaper Material You, Relay Ember, or OLED Pure Black",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ExpressiveConnectedButtonGroup(
+                    options = PalettePresetOptions,
+                    selectedOption = settings.themePreset,
+                    onOptionSelected = { preset ->
+                        haptics.perform(ExpressiveHapticEvent.MEDIUM)
+                        revealController.trigger(origin = palettePresetOrigin) {
+                            store.setThemePreset(preset)
+                        }
+                    },
+                    label = { preset ->
+                        when (preset) {
+                            ExpressiveThemePreset.DYNAMIC_WALLPAPER -> "Dynamic"
+                            ExpressiveThemePreset.RELAY_EMBER -> "Relay Ember"
+                            ExpressiveThemePreset.PURE_BLACK -> "Pure Black"
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .trackRevealOrigin(revealController)
+                        .onGloballyPositioned { coords ->
+                            if (coords.isAttached) {
+                                val pos = coords.positionInRoot()
+                                palettePresetOrigin = Offset(
+                                    x = pos.x + coords.size.width / 2f,
+                                    y = pos.y + coords.size.height / 2f,
+                                )
+                            }
+                        },
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Live 5-token animated swatch strip
+                val cs = MaterialTheme.colorScheme
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    PaletteSwatchDot("Primary", cs.primary)
+                    PaletteSwatchDot("Secondary", cs.secondary)
+                    PaletteSwatchDot("Tertiary", cs.tertiary)
+                    PaletteSwatchDot("Container", cs.primaryContainer)
+                    PaletteSwatchDot("Surface", cs.surfaceContainerHigh)
+                }
+            }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun ThemeHeroWallpaperCard(
+    wallpaper: Drawable?,
+    activePreset: ExpressiveThemePreset,
+    activeThemeChoice: String,
+    isDark: Boolean,
+    onPreviewActionClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val presetTitle = when (activePreset) {
+        ExpressiveThemePreset.DYNAMIC_WALLPAPER -> "Dynamic Wallpaper"
+        ExpressiveThemePreset.RELAY_EMBER -> "Relay Ember"
+        ExpressiveThemePreset.PURE_BLACK -> "Pure Black OLED"
+    }
+    val modeLabel = when (activeThemeChoice) {
+        ThemeChoice.LIGHT -> "Light mode"
+        ThemeChoice.DARK -> "Dark mode"
+        else -> "System mode"
+    }
+    val scrim = if (isDark) {
+        Brush.verticalGradient(
+            listOf(cs.surfaceContainerHigh.copy(alpha = 0.55f), cs.surfaceContainerLowest.copy(alpha = 0.85f)),
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(cs.primaryContainer.copy(alpha = 0.72f), cs.surfaceContainerLow.copy(alpha = 0.88f)),
+        )
+    }
+
+    Surface(
+        shape = ExpressiveShapes.Hero,
+        color = cs.primaryContainer,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ExpressiveShapes.Hero),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (wallpaper != null) {
+                WallpaperPreview(
+                    wallpaper = wallpaper,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(196.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(196.dp)
+                    .background(scrim),
+            )
+            Surface(
+                shape = SmoothRoundedShape(26.dp),
+                color = cs.surfaceContainerLow.copy(alpha = 0.92f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = presetTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        text = "$modeLabel · Live Material tokens",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TokenPill("Primary", cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f))
+                        TokenPill("Secondary", cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f))
+                        TokenPill("Tertiary", cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f))
+                    }
+                    ExpressivePrimaryButton(
+                        text = "Live Palette Preview",
+                        icon = Icons.Rounded.AutoAwesome,
+                        onClick = onPreviewActionClick,
+                        size = ExpressivePrimaryButtonSize.Medium,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TokenPill(
+    label: String,
+    bg: Color,
+    fg: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = CircleShape,
+        color = bg,
+        contentColor = fg,
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier.padding(vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaletteSwatchDot(
+    label: String,
+    color: Color,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(SmoothRoundedShape(14.dp))
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

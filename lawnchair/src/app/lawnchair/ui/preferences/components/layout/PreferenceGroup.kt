@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lawnchair.ui.expressive.SmoothRoundedShape
 
 @Composable
 fun PreferenceGroup(
@@ -42,7 +42,7 @@ fun PreferenceGroup(
     heading: String? = null,
     description: String? = null,
     showDescription: Boolean = true,
-    itemSpacing: Dp = ListItemDefaults.SegmentedGap,
+    itemSpacing: Dp = 3.dp,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -53,7 +53,7 @@ fun PreferenceGroup(
         Column(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
-                .clip(MaterialTheme.shapes.large),
+                .clip(SmoothRoundedShape(24.dp)),
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
             content()
@@ -71,13 +71,13 @@ fun PreferenceGroupHeading(
         Column(
             verticalArrangement = Arrangement.Center,
             modifier = modifier
-                .height(48.dp)
-                .padding(horizontal = 32.dp)
+                .height(44.dp)
+                .padding(horizontal = 24.dp)
                 .fillMaxWidth(),
         ) {
             Text(
                 text = heading,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.semantics { this.heading() },
@@ -99,7 +99,7 @@ fun PreferenceGroupDescription(
             modifier = modifier,
             visible = showDescription,
         ) {
-            Row(modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 16.dp)) {
+            Row(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)) {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium,

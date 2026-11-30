@@ -35,6 +35,7 @@ import app.lawnchair.ui.preferences.destinations.DockPreferences
 import app.lawnchair.ui.preferences.destinations.DummyPreference
 import app.lawnchair.ui.preferences.destinations.ExperimentalFeaturesPreferences
 import app.lawnchair.ui.preferences.destinations.ExpressiveShapesStudioPreference
+import app.lawnchair.ui.preferences.destinations.ExpressiveMotionStudioPreference
 import app.lawnchair.ui.preferences.destinations.ExpressiveThemeStudioPreference
 import app.lawnchair.ui.preferences.destinations.FeatureFlagsPreference
 import app.lawnchair.ui.preferences.destinations.FolderPreferences
@@ -119,6 +120,9 @@ fun PreferenceNavigation(
         composable<ExpressiveShapesStudio>(
             deepLinks = getDeepLink(ExpressiveShapesStudio),
         ) { ExpressiveShapesStudioPreference() }
+        composable<ExpressiveMotionStudio>(
+            deepLinks = getDeepLink(ExpressiveMotionStudio),
+        ) { ExpressiveMotionStudioPreference() }
 
         composable<General>(
             deepLinks = getDeepLink(General),

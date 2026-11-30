@@ -1,19 +1,3 @@
-/*
- * Copyright 2026, Lawnchair
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 package app.lawnchair.ui.expressive
 
 import android.content.Context
@@ -50,40 +34,43 @@ data class ExpressiveSettingsState(
     val surfaceContrast: Float = 0.5f,
     val useBentoDashboard: Boolean = true,
     val bentoOrder: List<String> = emptyList(),
+    val springStiffnessScale: Float = 1f,
+    val springBounceScale: Float = 1f,
 )
 
 class ExpressiveSettingsStore private constructor(context: Context) {
-    private val prefs: SharedPreferences =
-        (context.applicationContext ?: context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(
+        PREFS_NAME,
+        Context.MODE_PRIVATE,
+    )
 
     private val _state = MutableStateFlow(loadInitialState())
     val state: StateFlow<ExpressiveSettingsState> = _state.asStateFlow()
 
     private fun loadInitialState(): ExpressiveSettingsState {
-        val defaults = ExpressiveSettingsState()
         val themePreset = prefs.getString(KEY_THEME_PRESET, null)
             ?.let { runCatching { ExpressiveThemePreset.valueOf(it) }.getOrNull() }
-            ?: defaults.themePreset
-        val reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, defaults.reducedMotion)
+            ?: ExpressiveThemePreset.DYNAMIC_WALLPAPER
+        val reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, false)
         val hapticPreset = prefs.getString(KEY_HAPTIC_PRESET, null)
             ?.let { runCatching { ExpressiveHapticPreset.valueOf(it) }.getOrNull() }
-            ?: defaults.hapticPreset
+            ?: ExpressiveHapticPreset.ORION_WAVEFORM
         val cornerStyle = prefs.getString(KEY_CORNER_STYLE, null)
             ?.let { runCatching { ExpressiveCornerStyle.valueOf(it) }.getOrNull() }
-            ?: defaults.cornerStyle
-        val cornerScale = prefs.getFloat(KEY_CORNER_SCALE, defaults.cornerScale)
-            .coerceIn(0.5f, 1.5f)
-        val selectedIconShapeId = prefs.getString(KEY_SELECTED_ICON_SHAPE_ID, null)
-            ?.takeIf { it.isNotBlank() }
-            ?: defaults.selectedIconShapeId
-        val surfaceContrast = prefs.getFloat(KEY_SURFACE_CONTRAST, defaults.surfaceContrast)
-            .coerceIn(0f, 1f)
-        val useBentoDashboard = prefs.getBoolean(KEY_USE_BENTO_DASHBOARD, defaults.useBentoDashboard)
-        val bentoOrder = prefs.getString(KEY_BENTO_ORDER, null)
-            ?.split(',')
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?: defaults.bentoOrder
+            ?: ExpressiveCornerStyle.SQUIRCLE
+        val cornerScale = prefs.getFloat(KEY_CORNER_SCALE, 1f).coerceIn(0.5f, 1.5f)
+        val selectedIconShapeId = prefs.getString(KEY_SELECTED_ICON_SHAPE_ID, "cookie_4_sided")
+            .orEmpty()
+            .ifBlank { "cookie_4_sided" }
+        val surfaceContrast = prefs.getFloat(KEY_SURFACE_CONTRAST, 0.5f).coerceIn(0f, 1f)
+        val useBentoDashboard = prefs.getBoolean(KEY_USE_BENTO_DASHBOARD, true)
+        val bentoOrder = prefs.getString(KEY_BENTO_ORDER, "")
+            .orEmpty()
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        val springStiffnessScale = prefs.getFloat(KEY_SPRING_STIFFNESS_SCALE, 1f).coerceIn(0.6f, 1.5f)
+        val springBounceScale = prefs.getFloat(KEY_SPRING_BOUNCE_SCALE, 1f).coerceIn(0.5f, 1.4f)
 
         return ExpressiveSettingsState(
             themePreset = themePreset,
@@ -95,6 +82,8 @@ class ExpressiveSettingsStore private constructor(context: Context) {
             surfaceContrast = surfaceContrast,
             useBentoDashboard = useBentoDashboard,
             bentoOrder = bentoOrder,
+            springStiffnessScale = springStiffnessScale,
+            springBounceScale = springBounceScale,
         )
     }
 
@@ -125,8 +114,9 @@ class ExpressiveSettingsStore private constructor(context: Context) {
     }
 
     fun setSelectedIconShapeId(id: String) {
-        prefs.edit().putString(KEY_SELECTED_ICON_SHAPE_ID, id).apply()
-        _state.update { it.copy(selectedIconShapeId = id) }
+        val cleaned = id.trim().ifBlank { "cookie_4_sided" }
+        prefs.edit().putString(KEY_SELECTED_ICON_SHAPE_ID, cleaned).apply()
+        _state.update { it.copy(selectedIconShapeId = cleaned) }
     }
 
     fun setSurfaceContrast(contrast: Float) {
@@ -141,7 +131,7 @@ class ExpressiveSettingsStore private constructor(context: Context) {
     }
 
     fun setBentoOrder(order: List<String>) {
-        val cleaned = order.map { it.trim() }.filter { it.isNotEmpty() }
+        val cleaned = order.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         prefs.edit().putString(KEY_BENTO_ORDER, cleaned.joinToString(",")).apply()
         _state.update { it.copy(bentoOrder = cleaned) }
     }
@@ -149,6 +139,18 @@ class ExpressiveSettingsStore private constructor(context: Context) {
     fun resetBentoOrder() {
         prefs.edit().remove(KEY_BENTO_ORDER).apply()
         _state.update { it.copy(bentoOrder = emptyList()) }
+    }
+
+    fun setSpringStiffnessScale(value: Float) {
+        val clamped = value.coerceIn(0.6f, 1.5f)
+        prefs.edit().putFloat(KEY_SPRING_STIFFNESS_SCALE, clamped).apply()
+        _state.update { it.copy(springStiffnessScale = clamped) }
+    }
+
+    fun setSpringBounceScale(value: Float) {
+        val clamped = value.coerceIn(0.5f, 1.4f)
+        prefs.edit().putFloat(KEY_SPRING_BOUNCE_SCALE, clamped).apply()
+        _state.update { it.copy(springBounceScale = clamped) }
     }
 
     companion object {
@@ -162,15 +164,15 @@ class ExpressiveSettingsStore private constructor(context: Context) {
         private const val KEY_SURFACE_CONTRAST = "surface_contrast"
         private const val KEY_USE_BENTO_DASHBOARD = "use_bento_dashboard"
         private const val KEY_BENTO_ORDER = "bento_order"
+        private const val KEY_SPRING_STIFFNESS_SCALE = "spring_stiffness_scale"
+        private const val KEY_SPRING_BOUNCE_SCALE = "spring_bounce_scale"
 
         @Volatile
         private var instance: ExpressiveSettingsStore? = null
 
         fun getInstance(context: Context): ExpressiveSettingsStore =
             instance ?: synchronized(this) {
-                instance ?: ExpressiveSettingsStore(context.applicationContext ?: context).also {
-                    instance = it
-                }
+                instance ?: ExpressiveSettingsStore(context).also { instance = it }
             }
     }
 }

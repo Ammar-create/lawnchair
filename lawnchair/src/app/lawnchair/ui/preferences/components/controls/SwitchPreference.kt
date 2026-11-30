@@ -20,13 +20,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -38,6 +31,9 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.PreferenceAdapter
+import app.lawnchair.ui.expressive.ExpressiveAnimatedSwitch
+import app.lawnchair.ui.expressive.ExpressiveHapticEvent
+import app.lawnchair.ui.expressive.LocalExpressiveHaptics
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.ui.util.preview.PreferenceGroupPreviewContainer
@@ -67,7 +63,7 @@ fun SwitchPreference(
 }
 
 /**
- * A Preference that provides a two-state toggleable option.
+ * A Preference that provides a two-state toggleable option using [ExpressiveAnimatedSwitch].
  */
 @Composable
 fun SwitchPreference(
@@ -81,9 +77,11 @@ fun SwitchPreference(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
+    val haptics = LocalExpressiveHaptics.current
 
     val wrappedOnCheckedChange: (Boolean) -> Unit = { newValue ->
         mMSDLPlayerWrapper.playToken(if (newValue) MSDLToken.SWITCH_ON else MSDLToken.SWITCH_OFF)
+        haptics.perform(if (newValue) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
         onCheckedChange(newValue)
     }
 
@@ -101,29 +99,12 @@ fun SwitchPreference(
                         modifier = Modifier.height(32.dp),
                     )
                 }
-                Switch(
-                    modifier = Modifier
-                        .padding(start = if (onClick != null) 12.dp else 0.dp)
-                        .height(24.dp),
+                ExpressiveAnimatedSwitch(
+                    modifier = Modifier.padding(start = if (onClick != null) 12.dp else 0.dp),
                     checked = checked,
                     onCheckedChange = wrappedOnCheckedChange,
                     enabled = enabled,
                     interactionSource = interactionSource,
-                    thumbContent = {
-                        if (checked) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        }
-                    },
                 )
             }
         },

@@ -79,18 +79,26 @@ object ReducedMotionScheme : MotionScheme {
 @Immutable
 data class ExpressiveMotion(
     val reduced: Boolean = false,
+    val stiffnessScale: Float = 1f,
+    val bounceScale: Float = 1f,
 ) {
+    private fun scaledDamping(base: Float): Float =
+        (base / bounceScale.coerceIn(0.5f, 1.4f)).coerceIn(0.42f, 0.98f)
+
+    private fun scaledStiffness(base: Float): Float =
+        (base * stiffnessScale.coerceIn(0.6f, 1.5f)).coerceIn(120f, 1600f)
+
     fun <T> spatialFast(): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.6f, stiffness = 800f)
+        if (reduced) snap() else spring(dampingRatio = scaledDamping(0.6f), stiffness = scaledStiffness(800f))
 
     fun <T> spatial(): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.8f, stiffness = 380f)
+        if (reduced) snap() else spring(dampingRatio = scaledDamping(0.8f), stiffness = scaledStiffness(380f))
 
     fun <T> spatialSlow(): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.8f, stiffness = 200f)
+        if (reduced) snap() else spring(dampingRatio = scaledDamping(0.8f), stiffness = scaledStiffness(200f))
 
     fun <T> weightFlex(): FiniteAnimationSpec<T> =
-        if (reduced) snap() else spring(dampingRatio = 0.6f, stiffness = 500f)
+        if (reduced) snap() else spring(dampingRatio = scaledDamping(0.6f), stiffness = scaledStiffness(500f))
 
     fun <T> effectsFast(): FiniteAnimationSpec<T> =
         if (reduced) tween(durationMillis = 90) else spring(dampingRatio = 1f, stiffness = 3800f)

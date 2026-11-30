@@ -120,8 +120,16 @@ fun LawnchairTheme(
         )
     }
     val guardedTypography = Typography.withScriptTrackingGuard()
-    val expressiveMotion = remember(settings.reducedMotion) {
-        ExpressiveMotion(reduced = settings.reducedMotion)
+    val expressiveMotion = remember(
+        settings.reducedMotion,
+        settings.springStiffnessScale,
+        settings.springBounceScale,
+    ) {
+        ExpressiveMotion(
+            reduced = settings.reducedMotion,
+            stiffnessScale = settings.springStiffnessScale,
+            bounceScale = settings.springBounceScale,
+        )
     }
     val haptics = rememberExpressiveHaptics(preset = settings.hapticPreset)
     val revealController = rememberThemeRevealController()
@@ -148,20 +156,20 @@ fun LawnchairTheme(
 }
 
 private fun ColorScheme.refineLightSurfaceLadderIfNeeded(): ColorScheme = copy(
-    background = ComposeColor(0xFFF8FAFC),
-    surface = ComposeColor(0xFFF8FAFC),
-    surfaceBright = ComposeColor(0xFFFFFFFF),
-    surfaceDim = ComposeColor(0xFFE2E8F0),
+    background = ComposeColor(0xFFFBF8F6),
+    surface = ComposeColor(0xFFFBF8F6),
+    surfaceBright = ComposeColor(0xFFFFFBFA),
+    surfaceDim = ComposeColor(0xFFE5DED9),
     surfaceContainerLowest = ComposeColor(0xFFFFFFFF),
-    surfaceContainerLow = ComposeColor(0xFFFFFFFF),
-    surfaceContainer = ComposeColor(0xFFF1F5F9),
-    surfaceContainerHigh = ComposeColor(0xFFE9EEF5),
-    surfaceContainerHighest = ComposeColor(0xFFE2E8F0),
-    onBackground = ComposeColor(0xFF0F172A),
-    onSurface = ComposeColor(0xFF0F172A),
-    onSurfaceVariant = ComposeColor(0xFF475569),
-    outline = ComposeColor(0xFF94A3B8),
-    outlineVariant = ComposeColor(0xFFE2E8F0),
+    surfaceContainerLow = ComposeColor(0xFFF5F0EC),
+    surfaceContainer = ComposeColor(0xFFEEE8E3),
+    surfaceContainerHigh = ComposeColor(0xFFE7E0DA),
+    surfaceContainerHighest = ComposeColor(0xFFDFD8D1),
+    onBackground = ComposeColor(0xFF1F1A17),
+    onSurface = ComposeColor(0xFF1F1A17),
+    onSurfaceVariant = ComposeColor(0xFF534942),
+    outline = ComposeColor(0xFF85776E),
+    outlineVariant = ComposeColor(0xFFD7CCC4),
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

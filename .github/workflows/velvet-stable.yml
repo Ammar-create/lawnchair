@@ -1,0 +1,71 @@
+name: Velvet stable APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/expressive-redesign
+
+concurrency:
+  group: velvet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 1
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Write sign info
+        env:
+          KEYSTORE_B64: ${{ secrets.LAWNCHAIR_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.LAWNCHAIR_KEYSTORE_PASSWORD }}
+          KEY_PW: ${{ secrets.LAWNCHAIR_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LAWNCHAIR_KEY_ALIAS }}
+        run: |
+          set -e
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Missing LAWNCHAIR_KEYSTORE_BASE64 secret"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "${GITHUB_WORKSPACE}/key.jks"
+          {
+            echo "storePassword=${STORE_PW}"
+            echo "keyAlias=${KEY_ALIAS}"
+            echo "keyPassword=${KEY_PW}"
+            echo "storeFile=key.jks"
+          } > keystore.properties
+
+      - name: Build signed release APK
+        run: ./gradlew --no-daemon --stacktrace assembleLawnWithQuickstepGithubRelease
+
+      - name: Verify signing + list outputs
+        run: |
+          set -e
+          APKS=$(find . -path './build/outputs/apk/*' -name '*.apk' -type f)
+          echo "$APKS"
+          test -n "$APKS" || { echo "::error::No APK produced"; exit 1; }
+          for apk in $APKS; do
+            ls -lh "$apk"
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | head -6
+          done
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: lawnchair-expressive-release
+          path: build/outputs/apk/**/release/*.apk
+          if-no-files-found: error
+          retention-days: 14

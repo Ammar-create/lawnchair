@@ -213,14 +213,34 @@ fun animateExpressiveColorScheme(
     var toScheme by remember { mutableStateOf(target) }
     val progress = remember { Animatable(1f) }
 
-    LaunchedEffect(target, reduced) {
+    val targetKey = remember(
+        target.primary,
+        target.secondary,
+        target.tertiary,
+        target.surface,
+        target.background,
+        target.surfaceContainerLow,
+        target.onSurface,
+    ) {
+        listOf(
+            target.primary,
+            target.secondary,
+            target.tertiary,
+            target.surface,
+            target.background,
+            target.surfaceContainerLow,
+            target.onSurface,
+        )
+    }
+
+    LaunchedEffect(targetKey, reduced) {
         if (reduced) {
             fromScheme = target
             toScheme = target
             progress.snapTo(1f)
             return@LaunchedEffect
         }
-        if (target != toScheme) {
+        if (!colorSchemesMatch(target, toScheme)) {
             val fraction = progress.value.coerceIn(0f, 1f)
             fromScheme = if (fraction >= 1f) toScheme else lerpColorScheme(fromScheme, toScheme, fraction)
             toScheme = target
@@ -317,3 +337,12 @@ private fun lerpColorScheme(
     onTertiaryFixed = lerp(start.onTertiaryFixed, stop.onTertiaryFixed, fraction),
     onTertiaryFixedVariant = lerp(start.onTertiaryFixedVariant, stop.onTertiaryFixedVariant, fraction),
 )
+
+private fun colorSchemesMatch(a: ColorScheme, b: ColorScheme): Boolean =
+    a.primary == b.primary &&
+        a.secondary == b.secondary &&
+        a.tertiary == b.tertiary &&
+        a.surface == b.surface &&
+        a.background == b.background &&
+        a.surfaceContainerLow == b.surfaceContainerLow &&
+        a.onSurface == b.onSurface

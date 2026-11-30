@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -37,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBar(
     backArrowVisible: Boolean,
@@ -49,66 +47,41 @@ fun TopBar(
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val buttonPadding = 4.dp
+    val surfaceColor = MaterialTheme.colorScheme.surface
 
-    if (isExpandedScreen) {
-        TopAppBar(
-            modifier = modifier,
-            title = {
-                Text(
-                    text = label,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            actions = {
-                Row(modifier = Modifier.padding(horizontal = buttonPadding)) {
-                    actions()
+    TopAppBar(
+        modifier = modifier,
+        title = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        actions = {
+            Row(modifier = Modifier.padding(horizontal = buttonPadding)) {
+                actions()
+            }
+        },
+        navigationIcon = {
+            if (backArrowVisible) {
+                Box(modifier = Modifier.padding(buttonPadding)) {
+                    ClickableIcon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        onClick = { backDispatcher?.onBackPressed() },
+                    )
                 }
-            },
-            navigationIcon = {
-                if (backArrowVisible) {
-                    Box(modifier = Modifier.padding(buttonPadding)) {
-                        ClickableIcon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            onClick = { backDispatcher?.onBackPressed() },
-                        )
-                    }
-                }
-            },
-            scrollBehavior = scrollBehavior,
-            colors = TopAppBarDefaults.topAppBarColors().copy(
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-        )
-    } else {
-        LargeTopAppBar(
-            modifier = modifier,
-            title = {
-                Text(
-                    text = label,
-                    fontWeight = FontWeight.Medium,
-                )
-            },
-            actions = {
-                Row(modifier = Modifier.padding(horizontal = buttonPadding)) {
-                    actions()
-                }
-            },
-            navigationIcon = {
-                if (backArrowVisible) {
-                    Box(modifier = Modifier.padding(horizontal = buttonPadding)) {
-                        ClickableIcon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            onClick = { backDispatcher?.onBackPressed() },
-                        )
-                    }
-                }
-            },
-            scrollBehavior = scrollBehavior,
-            colors = TopAppBarDefaults.topAppBarColors().copy(
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ),
-        )
-    }
+            }
+        },
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = surfaceColor,
+            scrolledContainerColor = surfaceColor,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
 }

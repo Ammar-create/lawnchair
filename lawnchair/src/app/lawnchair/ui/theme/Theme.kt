@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -79,7 +78,6 @@ import app.lawnchair.ui.expressive.withScriptTrackingGuard
 import app.lawnchair.ui.preferences.components.ThemeChoice
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.Utilities
-import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -102,10 +100,14 @@ fun LawnchairTheme(
             if (!darkTheme) base.refineLightSurfaceLadderIfNeeded() else base
         }
         ExpressiveThemePreset.RELAY_EMBER -> if (darkTheme) RelayEmberDark else RelayEmberLight
-        ExpressiveThemePreset.PURE_BLACK -> getColorScheme(darkTheme = darkTheme).applySurfaceMode(
-            mode = ExpressiveThemeMode.OLED,
-            isDark = darkTheme,
-        )
+        ExpressiveThemePreset.PURE_BLACK -> {
+            val base = getColorScheme(darkTheme = darkTheme)
+            if (darkTheme) {
+                base.applySurfaceMode(mode = ExpressiveThemeMode.OLED, isDark = true)
+            } else {
+                base.refineLightSurfaceLadderIfNeeded()
+            }
+        }
     }
     val animatedColorScheme = animateExpressiveColorScheme(
         target = targetColorScheme,
@@ -145,24 +147,22 @@ fun LawnchairTheme(
     }
 }
 
-private fun ColorScheme.refineLightSurfaceLadderIfNeeded(): ColorScheme {
-    val surfaceLum = surface.luminance()
-    val isMuddySurface = surfaceLum < 0.94f
-    val isLowContrastLadder =
-        abs(surfaceLum - surfaceContainerLow.luminance()) < 0.015f ||
-            abs(surfaceContainerLow.luminance() - surfaceContainer.luminance()) < 0.015f
-    if (!isMuddySurface && !isLowContrastLadder) return this
-    return copy(
-        background = ComposeColor(0xFFF9F9FC),
-        surface = ComposeColor(0xFFF9F9FC),
-        surfaceBright = ComposeColor(0xFFF9F9FC),
-        surfaceContainerLowest = ComposeColor(0xFFFFFFFF),
-        surfaceContainerLow = ComposeColor(0xFFF3F3F8),
-        surfaceContainer = ComposeColor(0xFFECECF3),
-        surfaceContainerHigh = ComposeColor(0xFFE5E5EE),
-        surfaceContainerHighest = ComposeColor(0xFFDFDFE9),
-    )
-}
+private fun ColorScheme.refineLightSurfaceLadderIfNeeded(): ColorScheme = copy(
+    background = ComposeColor(0xFFF8FAFC),
+    surface = ComposeColor(0xFFF8FAFC),
+    surfaceBright = ComposeColor(0xFFFFFFFF),
+    surfaceDim = ComposeColor(0xFFE2E8F0),
+    surfaceContainerLowest = ComposeColor(0xFFFFFFFF),
+    surfaceContainerLow = ComposeColor(0xFFFFFFFF),
+    surfaceContainer = ComposeColor(0xFFF1F5F9),
+    surfaceContainerHigh = ComposeColor(0xFFE9EEF5),
+    surfaceContainerHighest = ComposeColor(0xFFE2E8F0),
+    onBackground = ComposeColor(0xFF0F172A),
+    onSurface = ComposeColor(0xFF0F172A),
+    onSurfaceVariant = ComposeColor(0xFF475569),
+    outline = ComposeColor(0xFF94A3B8),
+    outlineVariant = ComposeColor(0xFFE2E8F0),
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun buildDynamicShapes(

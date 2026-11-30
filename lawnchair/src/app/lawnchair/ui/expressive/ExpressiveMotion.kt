@@ -82,11 +82,17 @@ data class ExpressiveMotion(
     val stiffnessScale: Float = 1f,
     val bounceScale: Float = 1f,
 ) {
-    private fun scaledDamping(base: Float): Float =
-        (base / bounceScale.coerceIn(0.5f, 1.4f)).coerceIn(0.42f, 0.98f)
+    private fun scaledDamping(base: Float): Float {
+        // Higher bounceScale => lower dampingRatio (more visible overshoot)
+        val b = bounceScale.coerceIn(0.5f, 1.4f)
+        val mapped = base * (1.55f - 0.85f * b)
+        return mapped.coerceIn(0.28f, 0.96f)
+    }
 
-    private fun scaledStiffness(base: Float): Float =
-        (base * stiffnessScale.coerceIn(0.6f, 1.5f)).coerceIn(120f, 1600f)
+    private fun scaledStiffness(base: Float): Float {
+        val s = stiffnessScale.coerceIn(0.6f, 1.5f)
+        return (base * s * s).coerceIn(120f, 1800f)
+    }
 
     fun <T> spatialFast(): FiniteAnimationSpec<T> =
         if (reduced) snap() else spring(dampingRatio = scaledDamping(0.6f), stiffness = scaledStiffness(800f))

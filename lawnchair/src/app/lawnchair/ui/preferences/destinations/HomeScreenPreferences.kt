@@ -21,6 +21,26 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import app.lawnchair.ui.expressive.SmoothRoundedShape
+import app.lawnchair.ui.expressive.LocalExpressiveHaptics
+import app.lawnchair.ui.expressive.ExpressiveHapticEvent
+import app.lawnchair.ui.expressive.ExpressiveAnimatedSwitch
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -86,6 +106,7 @@ fun HomeScreenPreferences(
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
+        ExpressiveHomeWidgetsCard()
         val lockHomeScreenAdapter = prefs2.lockHomeScreen.getAdapter()
         val showDeckLayout = prefs2.showDeckLayout.getAdapter().state.value
 
@@ -324,4 +345,130 @@ fun HomeScreenTextColorPreference(
         label = stringResource(id = R.string.home_screen_text_color),
         modifier = modifier,
     )
+}
+
+
+@Composable
+private fun ExpressiveHomeWidgetsCard() {
+    val prefs2 = preferenceManager2()
+    val haptics = LocalExpressiveHaptics.current
+    val roundedAdapter = prefs2.roundedWidgets.getAdapter()
+    val overlapAdapter = prefs2.allowWidgetOverlap.getAdapter()
+    val resizeAdapter = prefs2.forceWidgetResize.getAdapter()
+    val rounded = roundedAdapter.state.value
+    val overlap = overlapAdapter.state.value
+    val resize = resizeAdapter.state.value
+    val widgetShape = SmoothRoundedShape(if (rounded) 22.dp else 4.dp)
+
+    Surface(
+        shape = SmoothRoundedShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Widgets & Layering",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(86.dp)
+                    .clip(SmoothRoundedShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = widgetShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .offset(x = if (overlap) (-26).dp else (-46).dp, y = if (overlap) (-6).dp else 0.dp)
+                        .fillMaxWidth(0.42f)
+                        .height(50.dp),
+                ) {}
+                Surface(
+                    shape = widgetShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .offset(x = if (overlap) 20.dp else 46.dp, y = if (overlap) 8.dp else 0.dp)
+                        .fillMaxWidth(0.48f)
+                        .height(50.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (overlap) "Layered" else "Side-by-side",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Rounded Expressive Widgets",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ExpressiveAnimatedSwitch(
+                    checked = rounded,
+                    onCheckedChange = {
+                        haptics.perform(if (it) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
+                        roundedAdapter.onChange(it)
+                    },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Allow Overlapping / Layered Widgets",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ExpressiveAnimatedSwitch(
+                    checked = overlap,
+                    onCheckedChange = {
+                        haptics.perform(if (it) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
+                        overlapAdapter.onChange(it)
+                    },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Unrestricted Widget Resize",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ExpressiveAnimatedSwitch(
+                    checked = resize,
+                    onCheckedChange = {
+                        haptics.perform(if (it) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
+                        resizeAdapter.onChange(it)
+                    },
+                )
+            }
+        }
+    }
 }

@@ -6,6 +6,8 @@
 package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +60,8 @@ import app.lawnchair.ui.expressive.ExpressiveConnectedButtonGroup
 import app.lawnchair.ui.expressive.ExpressiveHapticEvent
 import app.lawnchair.ui.expressive.ExpressiveHapticPreset
 import app.lawnchair.ui.expressive.ExpressiveHaptics
+import app.lawnchair.ui.expressive.ExpressivePrimaryButton
+import app.lawnchair.ui.expressive.ExpressivePrimaryButtonSize
 import app.lawnchair.ui.expressive.ExpressiveShapes
 import app.lawnchair.ui.expressive.LocalExpressiveHaptics
 import app.lawnchair.ui.expressive.LocalExpressiveMotion
@@ -62,7 +70,10 @@ import app.lawnchair.ui.expressive.WaveSlider
 import app.lawnchair.ui.expressive.pressScale
 import app.lawnchair.ui.expressive.rememberExpressiveSettingsStore
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.launch
 
 private val MotionHapticPresets = listOf(
@@ -88,10 +99,10 @@ private val HapticTestPads = listOf(
 )
 
 /**
- * Real Motion & Haptics Playground:
- * - Spring Stiffness & Bounce sliders live-wired into [ExpressiveMotion] across the app
- * - Reduced Motion toggle & Haptic intensity preset
- * - 6-pad real waveform haptic test pad
+ * Interactive Motion & Haptics Playground:
+ * - Side-by-side live spring comparison (Your Spring vs Standard 100%) + live oscillation curve
+ * - Auto-bounces when sliders release so you immediately SEE the physics change
+ * - Distinct Haptic Feel presets with dedicated "Feel Selected Preset" preview + 6-pad tester
  */
 @Composable
 fun ExpressiveMotionStudioPreference(
@@ -104,16 +115,38 @@ fun ExpressiveMotionStudioPreference(
     val haptics = LocalExpressiveHaptics.current
     val scope = rememberCoroutineScope()
 
-    val bounceOffset = remember { Animatable(0f) }
-    val bounceScaleAnim = remember { Animatable(1f) }
-    var toggledRight by remember { mutableStateOf(false) }
+    val customX = remember { Animatable(0f) }
+    val standardX = remember { Animatable(0f) }
+    var raceRight by remember { mutableStateOf(false) }
+
+    val triggerSpringRace: () -> Unit = {
+        raceRight = !raceRight
+        val target = if (raceRight) 1f else 0f
+        scope.launch {
+            launch {
+                customX.animateTo(
+                    targetValue = target,
+                    animationSpec = motion.spatial(),
+                )
+            }
+            launch {
+                standardX.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
+                )
+            }
+        }
+    }
+
+    val curveColor = MaterialTheme.colorScheme.primary
+    val baselineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
 
     PreferenceLayout(
         label = "Motion & Haptics",
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Live Spring Physics Playground Stage
+        // Side-by-side Live Spring Race + Real-Time Spring Curve Stage
         Surface(
             shape = ExpressiveShapes.Hero,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -123,65 +156,82 @@ fun ExpressiveMotionStudioPreference(
                 .clip(ExpressiveShapes.Hero)
                 .clickable {
                     haptics.perform(ExpressiveHapticEvent.MEDIUM)
-                    toggledRight = !toggledRight
-                    val targetX = if (toggledRight) 56f else -56f
-                    scope.launch {
-                        bounceScaleAnim.snapTo(0.86f)
-                        launch {
-                            bounceOffset.animateTo(
-                                targetValue = targetX,
-                                animationSpec = motion.spatial(),
-                            )
-                        }
-                        launch {
-                            bounceScaleAnim.animateTo(
-                                targetValue = 1f,
-                                animationSpec = motion.spatialFast(),
-                            )
-                        }
-                    }
+                    triggerSpringRace()
                 },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .graphicsLayer {
-                            translationX = bounceOffset.value * density
-                            scaleX = bounceScaleAnim.value
-                            scaleY = bounceScaleAnim.value
-                        }
-                        .clip(SmoothRoundedShape(24.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Animation,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Tap Stage to Feel Live Springs",
+                        text = "Live Spring Comparison",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Stiffness ${(settings.springStiffnessScale * 100f).roundToInt()}% · Bounce ${(settings.springBounceScale * 100f).roundToInt()}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "Tap to race",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
+
+                // Live spring oscillation curve preview
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                ) {
+                    val midY = size.height * 0.55f
+                    drawLine(
+                        color = baselineColor,
+                        start = Offset(0f, midY),
+                        end = Offset(size.width, midY),
+                        strokeWidth = 2f,
+                    )
+                    val zeta = (0.8f * (1.55f - 0.85f * settings.springBounceScale.coerceIn(0.5f, 1.4f)))
+                        .coerceIn(0.28f, 0.96f)
+                    val omega = 8f * settings.springStiffnessScale.coerceIn(0.6f, 1.5f)
+                    val path = Path()
+                    val steps = 80
+                    for (i in 0..steps) {
+                        val t = (i.toFloat() / steps) * 1.4f
+                        val x = (i.toFloat() / steps) * size.width
+                        val damped = exp(-zeta * omega * t)
+                        val wd = omega * sqrt((1f - zeta * zeta).coerceAtLeast(0.01f))
+                        val value = if (settings.reducedMotion) 1f else 1f - damped * cos(wd * t)
+                        val y = size.height - (value * (size.height * 0.55f) + size.height * 0.12f)
+                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    drawPath(
+                        path = path,
+                        color = curveColor,
+                        style = Stroke(width = 5f, cap = StrokeCap.Round),
+                    )
+                }
+
+                // Track 1: Your Spring
+                SpringRaceTrack(
+                    label = "Your Spring (${(settings.springStiffnessScale * 100f).roundToInt()}% speed · ${(settings.springBounceScale * 100f).roundToInt()}% bounce)",
+                    progress = customX.value,
+                    pillColor = MaterialTheme.colorScheme.primary,
+                    pillContentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+
+                // Track 2: Standard 100% baseline
+                SpringRaceTrack(
+                    label = "Standard 100% (reference)",
+                    progress = standardX.value,
+                    pillColor = MaterialTheme.colorScheme.secondaryContainer,
+                    pillContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
             }
         }
 
@@ -204,7 +254,7 @@ fun ExpressiveMotionStudioPreference(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Spring Stiffness",
+                        text = "Spring Stiffness (Speed)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -221,6 +271,7 @@ fun ExpressiveMotionStudioPreference(
                     valueRange = 0.6f..1.5f,
                     centerSnapValue = 1.0f,
                     onDetentSnap = { haptics.perform(ExpressiveHapticEvent.DRAG_SNAP) },
+                    onValueChangeFinished = { triggerSpringRace() },
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -231,7 +282,7 @@ fun ExpressiveMotionStudioPreference(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Spring Bounce",
+                        text = "Spring Bounce (Overshoot)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -246,7 +297,10 @@ fun ExpressiveMotionStudioPreference(
                     value = settings.springBounceScale,
                     onValueChange = { store.setSpringBounceScale(it) },
                     valueRange = 0.5f..1.4f,
-                    onValueChangeFinished = { haptics.perform(ExpressiveHapticEvent.LIGHT) },
+                    onValueChangeFinished = {
+                        haptics.perform(ExpressiveHapticEvent.LIGHT)
+                        triggerSpringRace()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -306,7 +360,7 @@ fun ExpressiveMotionStudioPreference(
             }
         }
 
-        // Real UI Sound Effects Toggle Card (plays real AudioManager tactile clicks)
+        // Real UI Sound Effects Toggle Card
         Surface(
             shape = SmoothRoundedShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -361,7 +415,7 @@ fun ExpressiveMotionStudioPreference(
             }
         }
 
-        // Haptic Intensity Preset Card
+        // Haptic Feel Preset Card with explicit "Feel Selected Preset" preview button
         Surface(
             shape = SmoothRoundedShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -373,7 +427,7 @@ fun ExpressiveMotionStudioPreference(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = "Haptic Feel",
@@ -382,7 +436,12 @@ fun ExpressiveMotionStudioPreference(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Scales custom waveform haptics across every control",
+                    text = when (settings.hapticPreset) {
+                        ExpressiveHapticPreset.OFF -> "Vibration disabled across launcher controls"
+                        ExpressiveHapticPreset.SUBTLE_TICK -> "Subtle: gentle single light tick (low amplitude)"
+                        ExpressiveHapticPreset.ORION_WAVEFORM -> "Default: balanced double-pulse waveform"
+                        ExpressiveHapticPreset.HEAVY_EXPRESSIVE -> "Crisp: strong punchy triple-pulse feedback"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -391,9 +450,7 @@ fun ExpressiveMotionStudioPreference(
                     selectedOption = settings.hapticPreset,
                     onOptionSelected = { preset ->
                         store.setHapticPreset(preset)
-                        if (preset != ExpressiveHapticPreset.OFF) {
-                            ExpressiveHaptics(context, preset).perform(ExpressiveHapticEvent.MEDIUM)
-                        }
+                        ExpressiveHaptics(context, preset, settings.uiSoundEffects).playPresetDemo()
                     },
                     label = { preset ->
                         when (preset) {
@@ -403,6 +460,15 @@ fun ExpressiveMotionStudioPreference(
                             ExpressiveHapticPreset.HEAVY_EXPRESSIVE -> "Crisp"
                         }
                     },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                ExpressivePrimaryButton(
+                    text = "Feel Selected Preset",
+                    icon = Icons.Rounded.Vibration,
+                    onClick = {
+                        ExpressiveHaptics(context, settings.hapticPreset, settings.uiSoundEffects).playPresetDemo()
+                    },
+                    size = ExpressivePrimaryButtonSize.Medium,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -471,5 +537,48 @@ fun ExpressiveMotionStudioPreference(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun SpringRaceTrack(
+    label: String,
+    progress: Float,
+    pillColor: androidx.compose.ui.graphics.Color,
+    pillContentColor: androidx.compose.ui.graphics.Color,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .graphicsLayer {
+                        translationX = progress * 170f * density
+                    }
+                    .size(width = 52.dp, height = 26.dp)
+                    .clip(CircleShape)
+                    .background(pillColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Animation,
+                    contentDescription = null,
+                    tint = pillContentColor,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }

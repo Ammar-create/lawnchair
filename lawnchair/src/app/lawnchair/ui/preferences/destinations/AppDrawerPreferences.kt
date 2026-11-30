@@ -1,3 +1,7 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 /*
  * Copyright 2021, Lawnchair
  *
@@ -17,6 +21,16 @@
 package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.foundation.background
+import app.lawnchair.ui.expressive.SmoothRoundedShape
+import app.lawnchair.ui.expressive.LocalExpressiveHaptics
+import app.lawnchair.ui.expressive.ExpressiveHapticEvent
+import app.lawnchair.ui.expressive.ExpressiveConnectedButtonGroup
+import app.lawnchair.ui.expressive.ExpressiveAnimatedSwitch
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +89,7 @@ fun AppDrawerPreferences(
         modifier = modifier,
     ) {
         val drawerListAdapter = prefs.drawerList.getAdapter()
+        ExpressiveDrawerOverviewCard(drawerListAdapter = drawerListAdapter)
         Column {
             DrawerLayoutPreference(drawerListAdapter)
             ExpandAndShrink(visible = drawerListAdapter.state.value) {
@@ -289,4 +304,170 @@ private fun DrawerLayoutPreference(drawerListAdapter: PreferenceAdapter<Boolean>
             }
         },
     )
+}
+
+
+@Composable
+private fun ExpressiveDrawerOverviewCard(
+    drawerListAdapter: PreferenceAdapter<Boolean>,
+) {
+    val prefs2 = preferenceManager2()
+    val haptics = LocalExpressiveHaptics.current
+    val isListMode = drawerListAdapter.state.value
+    val suggestedAdapter = prefs2.showSuggestedAppsInDrawer.getAdapter()
+    val hideSearchAdapter = prefs2.hideAppDrawerSearchBar.getAdapter()
+    val showSuggested = suggestedAdapter.state.value
+    val showSearch = !hideSearchAdapter.state.value
+
+    Surface(
+        shape = SmoothRoundedShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "App Drawer Layout",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            // Live miniature App Drawer preview
+            Surface(
+                shape = SmoothRoundedShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showSearch) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(22.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        )
+                    }
+                    if (showSuggested) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            repeat(4) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                )
+                            }
+                        }
+                    }
+                    if (isListMode) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(3) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.55f)
+                                            .height(10.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(2) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    repeat(4) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(SmoothRoundedShape(8.dp))
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            ExpressiveConnectedButtonGroup(
+                options = listOf(false, true),
+                selectedOption = isListMode,
+                onOptionSelected = { listMode ->
+                    haptics.perform(ExpressiveHapticEvent.SELECTION)
+                    drawerListAdapter.onChange(listMode)
+                },
+                label = { listMode -> if (listMode) "List View" else "Grid View" },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Suggested Apps Row",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ExpressiveAnimatedSwitch(
+                    checked = showSuggested,
+                    onCheckedChange = {
+                        haptics.perform(if (it) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
+                        suggestedAdapter.onChange(it)
+                    },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Show Drawer Search Bar",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ExpressiveAnimatedSwitch(
+                    checked = showSearch,
+                    onCheckedChange = {
+                        haptics.perform(if (it) ExpressiveHapticEvent.TOGGLE_ON else ExpressiveHapticEvent.TOGGLE_OFF)
+                        hideSearchAdapter.onChange(!it)
+                    },
+                )
+            }
+        }
+    }
 }

@@ -1,3 +1,7 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 /*
  * Copyright 2022, Lawnchair
  *
@@ -20,6 +24,18 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import kotlin.math.roundToInt
+import app.lawnchair.ui.expressive.WaveSlider
+import app.lawnchair.ui.expressive.SmoothRoundedShape
+import app.lawnchair.ui.expressive.LocalExpressiveHaptics
+import app.lawnchair.ui.expressive.ExpressiveHapticEvent
+import app.lawnchair.ui.expressive.CookieHorizontalSlider
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -68,6 +84,7 @@ fun DockPreferences(modifier: Modifier = Modifier) {
 
         MainSwitchPreference(adapter = prefs2.isHotseatEnabled.getAdapter(), label = stringResource(id = R.string.show_hotseat_title)) {
             DockPreferencesPreview()
+            ExpressiveDockQuickCard(prefs = prefs, prefs2 = prefs2)
             PreferenceGroup(heading = stringResource(id = R.string.style)) {
                 SwitchPreference(
                     adapter = hotseatBgAdapter,
@@ -265,6 +282,86 @@ fun ColumnScope.DockPreferencesPreview(modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun ExpressiveDockQuickCard(
+    prefs: PreferenceManager,
+    prefs2: PreferenceManager2,
+) {
+    val haptics = LocalExpressiveHaptics.current
+    val columnsAdapter = prefs.hotseatColumns.getAdapter()
+    val cornerAdapter = prefs2.hotseatBackgroundCornerRadius.getAdapter()
+    val columns = columnsAdapter.state.value.coerceIn(3, 8)
+    val cornerRadius = cornerAdapter.state.value.coerceIn(0f, 100f)
+
+    Surface(
+        shape = SmoothRoundedShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "Dock Density & Pill Curvature",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Dock Icons Count",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "$columns icons",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            WaveSlider(
+                value = columns.toFloat(),
+                onValueChange = { columnsAdapter.onChange(it.roundToInt().coerceIn(3, 8)) },
+                valueRange = 3f..8f,
+                onValueChangeFinished = { haptics.perform(ExpressiveHapticEvent.LIGHT) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Dock Background Roundness",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "${cornerRadius.roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            CookieHorizontalSlider(
+                value = cornerRadius,
+                onValueChange = { cornerAdapter.onChange(it) },
+                valueRange = 0f..100f,
+                centerSnapValue = 50f,
+                onDetentSnap = { haptics.perform(ExpressiveHapticEvent.DRAG_SNAP) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

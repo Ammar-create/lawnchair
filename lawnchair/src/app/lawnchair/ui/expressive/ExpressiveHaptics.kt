@@ -94,6 +94,48 @@ class ExpressiveHaptics private constructor(
 
     operator fun invoke(event: ExpressiveHapticEvent) = perform(event)
 
+    /**
+     * Plays a distinct, unmistakable signature pulse for the active [preset] so the user can
+     * immediately feel the difference between Subtle, Default, and Crisp.
+     */
+    @SuppressLint("MissingPermission")
+    fun playPresetDemo() {
+        if (soundEffectsEnabled) {
+            try {
+                audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_RETURN, 0.7f)
+            } catch (_: RuntimeException) {
+            }
+        }
+        if (preset == ExpressiveHapticPreset.OFF) return
+        val activeVibrator = vibrator ?: return
+        val spec = when (preset) {
+            ExpressiveHapticPreset.OFF -> return
+            ExpressiveHapticPreset.SUBTLE_TICK -> WaveformSpec(
+                timings = longArrayOf(0L, 14L),
+                amplitudes = intArrayOf(0, 85),
+            )
+            ExpressiveHapticPreset.ORION_WAVEFORM -> WaveformSpec(
+                timings = longArrayOf(0L, 20L, 28L, 18L),
+                amplitudes = intArrayOf(0, 185, 0, 165),
+            )
+            ExpressiveHapticPreset.HEAVY_EXPRESSIVE -> WaveformSpec(
+                timings = longArrayOf(0L, 30L, 24L, 26L, 20L, 22L),
+                amplitudes = intArrayOf(0, 255, 0, 240, 0, 220),
+            )
+        }
+        try {
+            if (!activeVibrator.hasVibrator()) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                activeVibrator.vibrate(VibrationEffect.createWaveform(spec.timings, spec.amplitudes, -1))
+            } else {
+                @Suppress("DEPRECATION")
+                activeVibrator.vibrate(spec.timings, -1)
+            }
+        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun perform(event: ExpressiveHapticEvent) {
         if (soundEffectsEnabled) {

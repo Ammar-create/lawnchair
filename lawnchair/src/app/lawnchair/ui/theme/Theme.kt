@@ -22,14 +22,16 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,23 +45,79 @@ import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.theme.toComposeColorScheme
+import app.lawnchair.ui.expressive.ExpressiveMotion
+import app.lawnchair.ui.expressive.ExpressiveSettingsState
+import app.lawnchair.ui.expressive.ExpressiveThemeMode
+import app.lawnchair.ui.expressive.ExpressiveThemePreset
+import app.lawnchair.ui.expressive.LocalExpressiveHaptics
+import app.lawnchair.ui.expressive.LocalExpressiveMotion
+import app.lawnchair.ui.expressive.LocalThemeReveal
+import app.lawnchair.ui.expressive.RelayEmberDark
+import app.lawnchair.ui.expressive.RelayEmberLight
+import app.lawnchair.ui.expressive.ThemeRevealHost
+import app.lawnchair.ui.expressive.animateExpressiveColorScheme
+import app.lawnchair.ui.expressive.applySurfaceMode
+import app.lawnchair.ui.expressive.rememberExpressiveHaptics
+import app.lawnchair.ui.expressive.rememberExpressiveSettingsStore
+import app.lawnchair.ui.expressive.rememberThemeRevealController
+import app.lawnchair.ui.expressive.withScriptTrackingGuard
 import app.lawnchair.ui.preferences.components.ThemeChoice
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.Utilities
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LawnchairTheme(
     darkTheme: Boolean = isSelectedThemeDark,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = getColorScheme(darkTheme = darkTheme)
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content,
-        shapes = Shapes,
-        motionScheme = MotionScheme.expressive(),
+    val inPreview = LocalInspectionMode.current
+    val settings = if (inPreview) {
+        remember { ExpressiveSettingsState() }
+    } else {
+        val store = rememberExpressiveSettingsStore()
+        val collected by store.state.collectAsState()
+        collected
+    }
+
+    val targetColorScheme = when (settings.themePreset) {
+        ExpressiveThemePreset.DYNAMIC_WALLPAPER -> getColorScheme(darkTheme = darkTheme)
+        ExpressiveThemePreset.RELAY_EMBER -> if (darkTheme) RelayEmberDark else RelayEmberLight
+        ExpressiveThemePreset.PURE_BLACK -> getColorScheme(darkTheme = darkTheme).applySurfaceMode(
+            mode = ExpressiveThemeMode.OLED,
+            isDark = darkTheme,
+        )
+    }
+    val animatedColorScheme = animateExpressiveColorScheme(
+        target = targetColorScheme,
+        reduced = settings.reducedMotion,
     )
+    val guardedTypography = Typography.withScriptTrackingGuard()
+    val expressiveMotion = remember(settings.reducedMotion) {
+        ExpressiveMotion(reduced = settings.reducedMotion)
+    }
+    val haptics = rememberExpressiveHaptics(preset = settings.hapticPreset)
+    val revealController = rememberThemeRevealController()
+
+    CompositionLocalProvider(
+        LocalExpressiveMotion provides expressiveMotion,
+        LocalExpressiveHaptics provides haptics,
+        LocalThemeReveal provides revealController,
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = animatedColorScheme,
+            typography = guardedTypography,
+            shapes = Shapes,
+            motionScheme = expressiveMotion.scheme,
+        ) {
+            ThemeRevealHost(
+                controller = revealController,
+                reduced = settings.reducedMotion,
+            ) {
+                content()
+            }
+        }
+    }
 }
 
 @Composable

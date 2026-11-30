@@ -40,6 +40,16 @@ data object Dummy : PreferenceRootRoute
 
 // Top-level destinations
 @Serializable
+data object ExpressiveThemeStudio : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/expressive-theme-studio"
+}
+
+@Serializable
+data object ExpressiveShapesStudio : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/expressive-shapes-studio"
+}
+
+@Serializable
 data object General : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/general"
 }
